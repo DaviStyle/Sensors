@@ -11,5 +11,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 print(`[{Config.GAME_NAME}] Client started for {Players.LocalPlayer.Name}`)
 
+local WalletHud = require(script.Parent.WalletHud)
+WalletHud.start()
+
 local LandPicker = require(script.Parent.LandPicker)
 LandPicker.start()

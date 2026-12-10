@@ -1,7 +1,7 @@
 --[[
 	Server bootstrap
 	Runs once when a server starts. Lives in ServerScriptService.Server.Main.
-	Game systems (land, building, economy) will be started from here as they are added.
+	Game systems (land, building, economy) are started from here.
 ]]
 
 local Players = game:GetService("Players")
@@ -11,12 +11,19 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local CityBuilder = require(script.Parent.City.CityBuilder)
+local LandService = require(script.Parent.Land.LandService)
+local Store = require(script.Parent.Data.Store)
+local WalletService = require(script.Parent.Economy.WalletService)
 
 CityBuilder.build()
 print(`[{Config.GAME_NAME}] City built: {LandGrid.CELLS_X} x {LandGrid.CELLS_Z} squares of land for sale`)
 
-print(`[{Config.GAME_NAME}] Server started (v{Config.VERSION})`)
-
 Players.PlayerAdded:Connect(function(player)
 	print(`[{Config.GAME_NAME}] {player.Name} joined`)
 end)
+
+Store.init()
+WalletService.start()
+LandService.start()
+
+print(`[{Config.GAME_NAME}] Server started (v{Config.VERSION})`)

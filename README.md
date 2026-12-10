@@ -18,7 +18,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | --- | --- | --- |
 | 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
 | 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
-| 3. Land system | Plot discovery, land-mark claims, 3-day timer, bidding, ownership | Planned |
+| 3. Land system | Plot discovery, land-mark claims, 3-day timer, bidding, ownership | In progress (marking, bidding, ownership done) |
 | 4. Construction MVP | Catalogue structures, placement, customization, plot limits | Planned |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
 | 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
@@ -38,14 +38,37 @@ The city is built by code, not by hand, so it can grow block by block:
 
 ## Land and KTs
 
-The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short.
+The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.
 
 Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares, and players choose a rectangle of any size they like (between 30 × 30 and 100 × 100 studs for now).
 
 - Every square has its own price in KTs. Squares along a street cost more, corners a bit more again, and squares near the spawn plaza cost more the closer they are.
 - The price of an area is all of its squares added up, so bigger and better-placed land costs more.
-- `src/shared/LandGrid.luau` does the maths. The numbers it uses live in `Config.Land` in `src/shared/Config.luau`.
-- In game, press **Pick land**: the land lights up as a price map (green is cheaper, red costs more). Click and drag across it to see an area's size and price. Buying and the 3-day bidding come next.
+
+### Buying land (the 3-day bidding)
+
+1. **Mark:** press **Pick land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 3 days of bidding.
+2. **Bid:** anyone else can click the orange land and bid at least 5% more. When someone outbids you, your KTs come straight back. A bid in the last 5 minutes pushes the end back to 5 minutes, so nobody can snipe at the last second.
+3. **Owned:** when time runs out, the top bidder owns the land (it turns blue). If the first bidder lost, the game gives them **2% of the listed price** as KTs.
+
+When you test in Studio, bidding lasts 2 minutes instead of 3 days, and test data is kept apart from real players' data.
+
+### Where the code is
+
+| File | What it does |
+| --- | --- |
+| `src/shared/LandGrid.luau` | Squares, prices and size rules |
+| `src/shared/LandClaims.luau` | Overlap checks, minimum next bid, countdown text |
+| `src/server/Land/LandService.luau` | Marking, bidding and handing over land (all checked on the server) |
+| `src/server/Land/ClaimVisuals.luau` | Draws claims on the ground with their labels |
+| `src/server/Economy/WalletService.luau` | Each player's saved KTs |
+| `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
+| `src/client/LandPicker.luau` | The **Pick land** panel |
+| `src/client/WalletHud.luau` | The KTs display in the corner |
+
+All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
+
+Land is saved under a region and block name (`Genesis-1/0_0`), so every server running a region shares the same land, ready for the world to grow into many regions.
 
 ## Tech stack
 

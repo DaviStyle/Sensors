@@ -2,18 +2,21 @@
 	LandPicker
 	The "Pick land" tool. Lives in StarterPlayer.StarterPlayerScripts.Client.LandPicker.
 
-	Press "Pick land" and the land lights up as a price map (green squares are cheaper, red ones
-	cost more). Then click and drag across the land to choose an area of any size. The panel on
-	the left shows its size and its price in KTs as you drag.
+	Press "Pick land" and the free land lights up as a price map (green squares are cheaper, red ones
+	cost more). Then:
+		- click and drag across free land to choose an area of any size, then press "Mark" to pay
+		  its price and open 3 days of bidding;
+		- or click on land someone has marked (orange) to see the top bid and place a higher one.
+	The panel on the left shows sizes, prices and what's happening.
 
-	This only shows prices for now. Buying and the 3-day bidding will be checked and handled by the
-	server once the land system is built, so nothing here can be trusted for a real purchase.
+	This script only asks. The server (LandService) checks every request and decides.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local LandPicker = {}
@@ -26,10 +29,16 @@ local PRICEY_COLOR = Color3.fromRGB(230, 80, 60)
 local SELECTION_COLOR = Color3.fromRGB(60, 140, 255)
 local GOOD_TEXT = Color3.fromRGB(120, 230, 140)
 local BAD_TEXT = Color3.fromRGB(255, 120, 110)
+local PLAIN_TEXT = Color3.fromRGB(220, 220, 225)
+local ACTION_ON = Color3.fromRGB(40, 160, 80)
+local ACTION_OFF = Color3.fromRGB(90, 95, 105)
 
 local isOpen = false
 local isDragging = false
+local isBusy = false
 local anchorX, anchorZ = 0, 0
+local currentSelection: LandGrid.Selection? = nil
+local selectedClaimId: string? = nil
 
 local gui: ScreenGui
 local pickButton: TextButton
@@ -37,9 +46,13 @@ local panel: Frame
 local sizeLabel: TextLabel
 local priceLabel: TextLabel
 local statusLabel: TextLabel
+local bidBox: TextBox
+local actionButton: TextButton
 local priceMap: Folder?
+local priceMapSquares: { [string]: Part } = {}
 local selectionPart: Part
 local selectionTag: TextLabel
+local claimsFolder: Folder
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -72,7 +85,7 @@ local function buildGui()
 	pickButton.AnchorPoint = Vector2.new(0.5, 1)
 	pickButton.Position = UDim2.new(0.5, 0, 1, -24)
 	pickButton.Size = UDim2.fromOffset(200, 50)
-	pickButton.BackgroundColor3 = Color3.fromRGB(40, 160, 80)
+	pickButton.BackgroundColor3 = ACTION_ON
 	pickButton.Font = Enum.Font.GothamBold
 	pickButton.TextScaled = true
 	pickButton.TextColor3 = Color3.new(1, 1, 1)
@@ -89,7 +102,7 @@ local function buildGui()
 	-- Off to the left, so it doesn't cover the land you're dragging across
 	panel.AnchorPoint = Vector2.new(0, 0.5)
 	panel.Position = UDim2.new(0, 16, 0.5, 0)
-	panel.Size = UDim2.fromOffset(340, 160)
+	panel.Size = UDim2.fromOffset(340, 262)
 	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 34)
 	panel.BackgroundTransparency = 0.15
 	panel.Visible = false
@@ -105,17 +118,60 @@ local function buildGui()
 
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 4)
+	list.Padding = UDim.new(0, 6)
 	list.Parent = panel
 
 	makeLabel("Title", panel, 1, 26, "Pick your land")
 	sizeLabel = makeLabel("Size", panel, 2, 20, "")
-	priceLabel = makeLabel("Price", panel, 3, 26, "")
+	priceLabel = makeLabel("Price", panel, 3, 24, "")
 	priceLabel.TextColor3 = Color3.fromRGB(255, 220, 110)
-	statusLabel = makeLabel("Status", panel, 4, 18, "")
-	local legend = makeLabel("Legend", panel, 5, 16, "Green squares are cheaper, red squares cost more.")
+	statusLabel = makeLabel("Status", panel, 4, 36, "")
+	statusLabel.TextWrapped = true
+
+	bidBox = Instance.new("TextBox")
+	bidBox.Name = "BidBox"
+	bidBox.LayoutOrder = 5
+	bidBox.Size = UDim2.new(1, 0, 0, 34)
+	bidBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+	bidBox.Font = Enum.Font.GothamBold
+	bidBox.TextScaled = true
+	bidBox.TextColor3 = Color3.fromRGB(30, 30, 35)
+	bidBox.PlaceholderText = "Your bid in KTs"
+	bidBox.ClearTextOnFocus = false
+	bidBox.Visible = false
+	bidBox.Parent = panel
+	addCorner(bidBox, 8)
+
+	actionButton = Instance.new("TextButton")
+	actionButton.Name = "ActionButton"
+	actionButton.LayoutOrder = 6
+	actionButton.Size = UDim2.new(1, 0, 0, 40)
+	actionButton.BackgroundColor3 = ACTION_ON
+	actionButton.Font = Enum.Font.GothamBold
+	actionButton.TextScaled = true
+	actionButton.TextColor3 = Color3.new(1, 1, 1)
+	actionButton.Visible = false
+	actionButton.Parent = panel
+	addCorner(actionButton, 10)
+
+	local legend =
+		makeLabel("Legend", panel, 7, 30, "Green = cheaper, red = pricier. Orange = being bid on, blue = owned.")
 	legend.Font = Enum.Font.Gotham
+	legend.TextWrapped = true
 	legend.TextColor3 = Color3.fromRGB(190, 190, 195)
+end
+
+local function setStatus(text: string, color: Color3)
+	statusLabel.Text = text
+	statusLabel.TextColor3 = color
+end
+
+local function setAction(text: string?, enabled: boolean)
+	actionButton.Visible = text ~= nil
+	actionButton.Text = text or ""
+	actionButton.Active = enabled
+	actionButton.AutoButtonColor = enabled
+	actionButton.BackgroundColor3 = if enabled then ACTION_ON else ACTION_OFF
 end
 
 local function colorForPrice(price: number): Color3
@@ -141,7 +197,40 @@ local function makeOverlayPart(name: string): Part
 	return part
 end
 
--- Coloured squares laid over the land, only on this player's screen.
+-- Claims as plain rectangles, read from the attributes the server puts on each claim model.
+local function claimRect(model: Instance): LandClaims.Rect
+	return {
+		minX = model:GetAttribute("MinX"),
+		minZ = model:GetAttribute("MinZ"),
+		maxX = model:GetAttribute("MaxX"),
+		maxZ = model:GetAttribute("MaxZ"),
+	}
+end
+
+local function claimModelAt(cellX: number, cellZ: number): Instance?
+	local cell = { minX = cellX, minZ = cellZ, maxX = cellX, maxZ = cellZ }
+	for _, model in claimsFolder:GetChildren() do
+		if model:GetAttribute("ClaimId") and LandClaims.overlaps(claimRect(model), cell) then
+			return model
+		end
+	end
+	return nil
+end
+
+local function overlapsAnyClaim(selection: LandGrid.Selection): boolean
+	for _, model in claimsFolder:GetChildren() do
+		if model:GetAttribute("ClaimId") and LandClaims.overlaps(claimRect(model), selection) then
+			return true
+		end
+	end
+	return false
+end
+
+local function findClaimModel(claimId: string): Instance?
+	return claimsFolder:FindFirstChild(`Claim_{claimId}`)
+end
+
+-- Coloured squares laid over the free land, only on this player's screen.
 local function buildPriceMap(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "LandPriceMap"
@@ -154,9 +243,23 @@ local function buildPriceMap(): Folder
 			part.Color = colorForPrice(LandGrid.cellPrice(cellX, cellZ))
 			part.Transparency = 0.45
 			part.Parent = folder
+			priceMapSquares[`{cellX},{cellZ}`] = part
 		end
 	end
 	return folder
+end
+
+-- Hide price squares on land that's already claimed, so the claim colours show.
+local function refreshPriceMap()
+	if not priceMap then
+		return
+	end
+	for cellX = 1, LandGrid.CELLS_X do
+		for cellZ = 1, LandGrid.CELLS_Z do
+			local square = priceMapSquares[`{cellX},{cellZ}`]
+			square.Transparency = if claimModelAt(cellX, cellZ) then 1 else 0.45
+		end
+	end
 end
 
 local function buildSelectionMarker()
@@ -187,18 +290,33 @@ local function buildSelectionMarker()
 	addCorner(selectionTag, 8)
 end
 
+local function spendable(): number
+	return (player:GetAttribute("KTs") or 0) + (player:GetAttribute("StarterKTs") or 0)
+end
+
 local function showHint()
-	sizeLabel.Text = "Click and drag across the land"
+	currentSelection = nil
+	selectedClaimId = nil
+	selectionPart.Parent = nil
+	bidBox.Visible = false
+	sizeLabel.Text = "Click and drag across the free land"
 	priceLabel.Text = ""
-	statusLabel.Text = "to choose an area of any size."
-	statusLabel.TextColor3 = Color3.fromRGB(220, 220, 225)
+	setStatus("to choose an area of any size. Click orange land to bid on it.", PLAIN_TEXT)
+	setAction(nil, false)
 end
 
 local function showSelection(selection: LandGrid.Selection)
+	currentSelection = selection
+	selectedClaimId = nil
+	bidBox.Visible = false
+
 	local squaresX, squaresZ = LandGrid.selectionSquares(selection)
 	local center, size = LandGrid.selectionBounds(selection)
 	local price = LandGrid.selectionPrice(selection)
 	local ok, problem = LandGrid.validateSelection(selection)
+	if ok and overlapsAnyClaim(selection) then
+		ok, problem = false, "Part of this land is already claimed."
+	end
 
 	selectionPart.Size = Vector3.new(size.X, 0.3, size.Y)
 	selectionPart.Position = center + Vector3.new(0, 0.2, 0)
@@ -208,12 +326,65 @@ local function showSelection(selection: LandGrid.Selection)
 
 	sizeLabel.Text = `{size.X} x {size.Y} studs  ({squaresX * squaresZ} squares)`
 	priceLabel.Text = `Price: {LandGrid.formatKTs(price)}`
-	if ok then
-		statusLabel.Text = "Good size! Buying this land is coming soon."
-		statusLabel.TextColor3 = GOOD_TEXT
+	if not ok then
+		setStatus(problem :: string, BAD_TEXT)
+		setAction(nil, false)
+	elseif spendable() < price then
+		setStatus(`You have {LandGrid.formatKTs(spendable())}. Try a smaller or cheaper area.`, BAD_TEXT)
+		setAction("Not enough KTs", false)
 	else
-		statusLabel.Text = problem :: string
-		statusLabel.TextColor3 = BAD_TEXT
+		setStatus("Mark it to start 3 days of bidding. If nobody outbids you, it's yours.", GOOD_TEXT)
+		setAction(`Mark for {LandGrid.formatKTs(price)}`, true)
+	end
+end
+
+local function showClaim(claimId: string, resetBid: boolean)
+	local model = findClaimModel(claimId)
+	if not model then
+		showHint()
+		return
+	end
+	currentSelection = nil
+	selectedClaimId = claimId
+	selectionPart.Parent = nil
+
+	local rect = claimRect(model)
+	local _, size = LandGrid.selectionBounds(rect)
+	local status = model:GetAttribute("Status")
+	local topBid = model:GetAttribute("TopBid")
+	local topBidder = model:GetAttribute("TopBidderName")
+
+	if status == "Owned" then
+		sizeLabel.Text = `Owned land, {size.X} x {size.Y} studs`
+		priceLabel.Text = `Owner: {model:GetAttribute("OwnerName")}`
+		setStatus(`Bought for {LandGrid.formatKTs(topBid)}.`, PLAIN_TEXT)
+		bidBox.Visible = false
+		setAction(nil, false)
+		return
+	end
+
+	local left = model:GetAttribute("EndsAt") - workspace:GetServerTimeNow()
+	sizeLabel.Text = `Marked land, {size.X} x {size.Y} studs`
+	priceLabel.Text = `Top bid: {LandGrid.formatKTs(topBid)} by {topBidder}`
+	if left <= 0 then
+		setStatus("Bidding has closed. Handing it over...", PLAIN_TEXT)
+		bidBox.Visible = false
+		setAction(nil, false)
+	elseif model:GetAttribute("TopBidderId") == player.UserId then
+		setStatus(`You're the top bidder! Bidding ends in {LandClaims.formatTimeLeft(left)}.`, GOOD_TEXT)
+		bidBox.Visible = false
+		setAction(nil, false)
+	else
+		local minimum = model:GetAttribute("MinNextBid")
+		setStatus(
+			`Bidding ends in {LandClaims.formatTimeLeft(left)}. Bid at least {LandGrid.formatKTs(minimum)}.`,
+			PLAIN_TEXT
+		)
+		bidBox.Visible = true
+		if resetBid or bidBox.Text == "" then
+			bidBox.Text = tostring(minimum)
+		end
+		setAction("Place bid", true)
 	end
 end
 
@@ -232,18 +403,56 @@ local function setOpen(open: boolean)
 	isDragging = false
 	panel.Visible = open
 	pickButton.Text = if open then "Done" else "Pick land"
-	pickButton.BackgroundColor3 = if open then Color3.fromRGB(90, 95, 105) else Color3.fromRGB(40, 160, 80)
+	pickButton.BackgroundColor3 = if open then ACTION_OFF else ACTION_ON
 
 	if open then
 		priceMap = priceMap or buildPriceMap();
 		(priceMap :: Folder).Parent = workspace.CurrentCamera
+		refreshPriceMap()
 		showHint()
 	else
 		if priceMap then
 			priceMap.Parent = nil
 		end
 		selectionPart.Parent = nil
+		currentSelection = nil
+		selectedClaimId = nil
 	end
+end
+
+local function onAction()
+	if isBusy or not actionButton.Active then
+		return
+	end
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		return
+	end
+	isBusy = true
+	setAction("Please wait...", false)
+
+	local ok, message
+	if currentSelection then
+		ok, message = remotes.MarkLand:InvokeServer(currentSelection)
+	elseif selectedClaimId then
+		local amount = tonumber((bidBox.Text:gsub("[^%d]", "")))
+		if amount then
+			ok, message = remotes.PlaceBid:InvokeServer(selectedClaimId, amount)
+		else
+			ok, message = false, "Type how many KTs you want to bid."
+		end
+	end
+	isBusy = false
+
+	local claimId = selectedClaimId
+	if ok and currentSelection then
+		showHint()
+	elseif claimId then
+		showClaim(claimId, ok == true)
+	elseif currentSelection then
+		showSelection(currentSelection)
+	end
+	setStatus(message or "Something went wrong. Try again.", if ok then GOOD_TEXT else BAD_TEXT)
 end
 
 local function isPointer(input: InputObject): boolean
@@ -253,20 +462,37 @@ end
 function LandPicker.start()
 	buildGui()
 	buildSelectionMarker()
+	claimsFolder = workspace:WaitForChild("City"):WaitForChild("Land"):WaitForChild("Claims") :: Folder
 
 	pickButton.Activated:Connect(function()
 		setOpen(not isOpen)
 	end)
+	actionButton.Activated:Connect(onAction)
+
+	-- Claims are redrawn by the server when anything changes.
+	local function claimsChanged()
+		refreshPriceMap()
+		if isOpen and selectedClaimId and not isBusy then
+			showClaim(selectedClaimId, false)
+		end
+	end
+	claimsFolder.ChildAdded:Connect(claimsChanged)
+	claimsFolder.ChildRemoved:Connect(claimsChanged)
 
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if not isOpen or gameProcessed or not isPointer(input) then
+		if not isOpen or gameProcessed or isBusy or not isPointer(input) then
 			return
 		end
 		local cellX, cellZ = pointerToCell(input.Position, false)
-		if not cellX then
+		if not cellX or not cellZ then
 			return
 		end
-		anchorX, anchorZ = cellX, cellZ :: number
+		local claim = claimModelAt(cellX, cellZ)
+		if claim then
+			showClaim(claim:GetAttribute("ClaimId"), true)
+			return
+		end
+		anchorX, anchorZ = cellX, cellZ
 		isDragging = true
 		showSelection(LandGrid.selectionFromCorners(anchorX, anchorZ, anchorX, anchorZ))
 	end)
@@ -289,6 +515,16 @@ function LandPicker.start()
 	UserInputService.InputEnded:Connect(function(input)
 		if isPointer(input) then
 			isDragging = false
+		end
+	end)
+
+	-- Keep the countdown in the panel ticking.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if isOpen and selectedClaimId and not isBusy then
+				showClaim(selectedClaimId, false)
+			end
 		end
 	end)
 end

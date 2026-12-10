@@ -17,6 +17,11 @@
 
 local CityLayout = {}
 
+-- Where this block sits in the world. The world is split into regions (each its own place), and
+-- each region into blocks. Land ownership is saved under "<region>/<block>", shared by every server.
+CityLayout.REGION_ID = "Genesis-1"
+CityLayout.BLOCK_ID = "0_0"
+
 -- Heights of the top surfaces. The baseplate's top is at 0.
 CityLayout.ROAD_TOP = 0.2
 CityLayout.SIDEWALK_TOP = 0.8

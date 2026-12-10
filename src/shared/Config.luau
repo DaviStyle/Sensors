@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.3.0"
+Config.VERSION = "0.4.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -18,7 +18,15 @@ Config.Currency = {
 
 -- Land. Prices are placeholders to tune once players are testing.
 Config.Land = {
+	-- Bidding
 	AUCTION_DURATION_SECONDS = 3 * 24 * 60 * 60, -- 3-day land-mark window
+	STUDIO_AUCTION_SECONDS = 120, -- much shorter when testing in Studio, so you can see it finish
+	MIN_BID_INCREASE = 0.05, -- a new bid must beat the top bid by at least 5%
+	LATE_BID_EXTENSION_SECONDS = 5 * 60, -- a bid in the last 5 minutes pushes the end back to 5 minutes
+	FIRST_BIDDER_REWARD = 0.02, -- if the first bidder loses, the game gives them 2% of the listed price
+
+	-- Every new player gets this many starter KTs. Starter KTs can only be spent on land.
+	STARTER_KTS = 20000,
 
 	-- Every 10 x 10 square of land costs SQUARE_BASE_PRICE KTs, times these location bonuses:
 	SQUARE_BASE_PRICE = 500, -- a 60 x 60 area (36 squares) comes to roughly 20,000 KTs
