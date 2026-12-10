@@ -31,13 +31,21 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 The city is built by code, not by hand, so it can grow block by block:
 
-- `src/shared/CityLayout.luau` holds the measurements: street width, plot size, how many plots, where the spawn plaza is. Change a number, press Play, and the city is rebuilt to match.
-- `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and land plots inside `Workspace.City` every time the server starts.
-- `src/shared/LandPricing.luau` works out each plot's starting offer (bigger, corner and plaza-facing plots cost more). The numbers it uses live in `Config.Land`.
-
-The first block has 8 plots (A1 to A4 face the spawn plaza, B1 to B4 face the north street). Each plot is a Model tagged `LandPlot` with attributes the land system will use: `PlotId`, `Width`, `Depth`, `BasePrice`, `IsCorner`, `Status` and `OwnerUserId`.
+- `src/shared/CityLayout.luau` holds the measurements: street width, how big the land is, where the spawn plaza is. Change a number, press Play, and the city is rebuilt to match.
+- `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and the land inside `Workspace.City` every time the server starts.
 
 > **Note:** everything inside `Workspace.City` is deleted and rebuilt when the game starts. Put anything you build by hand in a different folder.
+
+## Land and KTs
+
+The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short.
+
+Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares, and players choose a rectangle of any size they like (between 30 × 30 and 100 × 100 studs for now).
+
+- Every square has its own price in KTs. Squares along a street cost more, corners a bit more again, and squares near the spawn plaza cost more the closer they are.
+- The price of an area is all of its squares added up, so bigger and better-placed land costs more.
+- `src/shared/LandGrid.luau` does the maths. The numbers it uses live in `Config.Land` in `src/shared/Config.luau`.
+- In game, press **Pick land**: the land lights up as a price map (green is cheaper, red costs more). Click and drag across it to see an area's size and price. Buying and the 3-day bidding come next.
 
 ## Tech stack
 

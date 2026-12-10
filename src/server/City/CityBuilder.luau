@@ -1,6 +1,6 @@
 --[[
 	CityBuilder
-	Builds the city (streets, sidewalks, the spawn plaza, street lights and land plots) from the
+	Builds the city (streets, sidewalks, the spawn plaza, street lights and the land) from the
 	measurements in ReplicatedStorage.Shared.CityLayout.
 	Lives in ServerScriptService.Server.City.CityBuilder.
 
@@ -8,24 +8,17 @@
 	for the city: anything inside Workspace.City is deleted and rebuilt every time.
 	Put things you build by hand in a different folder in Workspace, or they will be lost.
 
-	Every land plot is a Model tagged "LandPlot" with these attributes, ready for the land system:
-		PlotId        "A1", "B3", ...
-		Width, Depth  size in studs
-		BasePrice     starting offer, from LandPricing
-		IsCorner      true if the plot touches two streets
-		Status        "Available" for now; later "Marked", "Auction", "Owned"
-		OwnerUserId   0 while nobody owns it
+	The land is one big grass area (Workspace.City.Land.LandGround) marked out in 10 x 10 stud
+	squares. Players choose their own rectangle of squares; see ReplicatedStorage.Shared.LandGrid.
 ]]
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
-local LandPricing = require(ReplicatedStorage.Shared.LandPricing)
+local Config = require(ReplicatedStorage.Shared.Config)
+local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local CityBuilder = {}
-
-CityBuilder.PLOT_TAG = "LandPlot"
 
 local COLORS = {
 	road = Color3.fromRGB(52, 54, 58),
@@ -34,13 +27,12 @@ local COLORS = {
 	sidewalk = Color3.fromRGB(176, 172, 165),
 	plaza = Color3.fromRGB(205, 190, 165),
 	grass = Color3.fromRGB(106, 150, 80),
+	gridLine = Color3.fromRGB(70, 105, 52),
 	available = Color3.fromRGB(80, 220, 120),
 	pole = Color3.fromRGB(45, 47, 52),
 	lamp = Color3.fromRGB(255, 226, 170),
 	signBoard = Color3.fromRGB(250, 250, 245),
 }
-
-local ROW_LETTERS = { "A", "B", "C", "D", "E", "F" }
 
 local function makePart(props: { [string]: any }): Part
 	local part = Instance.new("Part")
@@ -260,29 +252,25 @@ local function buildSidewalksAndPlaza(city: Folder)
 	end
 end
 
-local function buildSign(
-	model: Model,
-	position: Vector3,
-	facing: Vector3,
-	plotId: string,
-	price: number,
-	width: number,
-	depth: number
-)
+-- A sign on a post. `lines` is a list of { text, height (share of the board), colour }.
+local function buildSign(parent: Instance, name: string, position: Vector3, facing: Vector3, lines: { { any } })
+	local model = Instance.new("Model")
+	model.Name = name
+
 	local postHeight = 5
 	local post = makePart({
 		Name = "SignPost",
-		Size = Vector3.new(0.5, postHeight, 0.5),
+		Size = Vector3.new(0.6, postHeight, 0.6),
 		Position = position + Vector3.new(0, postHeight / 2, 0),
 		Material = Enum.Material.Wood,
 		Color = Color3.fromRGB(120, 90, 60),
 	})
 	post.Parent = model
 
-	local boardPosition = position + Vector3.new(0, postHeight + 2.5, 0)
+	local boardPosition = position + Vector3.new(0, postHeight + 3, 0)
 	local board = makePart({
 		Name = "SignBoard",
-		Size = Vector3.new(10, 5.5, 0.3),
+		Size = Vector3.new(14, 7, 0.3),
 		CFrame = CFrame.lookAt(boardPosition, boardPosition + facing),
 		Material = Enum.Material.SmoothPlastic,
 		Color = COLORS.signBoard,
@@ -293,7 +281,7 @@ local function buildSign(
 	gui.Name = "SignGui"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50
+	gui.PixelsPerStud = 40
 	gui.LightInfluence = 0
 	gui.Parent = board
 
@@ -304,70 +292,60 @@ local function buildSign(
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = gui
 
-	local lines = {
-		{ "StatusLabel", "FOR SALE", 0.22, Color3.fromRGB(30, 150, 70) },
-		{ "PlotLabel", `PLOT {plotId}`, 0.3, Color3.fromRGB(30, 30, 35) },
-		{ "PriceLabel", `Starting offer: {LandPricing.format(price)}`, 0.2, Color3.fromRGB(30, 30, 35) },
-		{ "SizeLabel", `{width} x {depth} studs`, 0.16, Color3.fromRGB(100, 100, 105) },
-	}
 	for order, line in lines do
 		local label = Instance.new("TextLabel")
-		label.Name = line[1]
+		label.Name = `Line{order}`
 		label.LayoutOrder = order
-		label.Size = UDim2.fromScale(0.92, line[3])
+		label.Size = UDim2.fromScale(0.92, line[2])
 		label.BackgroundTransparency = 1
-		label.Text = line[2]
-		label.TextColor3 = line[4]
+		label.Text = line[1]
+		label.TextColor3 = line[3]
 		label.TextScaled = true
 		label.Font = Enum.Font.GothamBold
 		label.Parent = gui
 	end
+
+	model.PrimaryPart = post
+	model.Parent = parent
 end
 
-local function buildPlot(parent: Instance, row: number, column: number)
-	local center = CityLayout.BLOCK_CENTER
-	local width, depth, gap = CityLayout.PLOT_WIDTH, CityLayout.PLOT_DEPTH, CityLayout.PLOT_GAP
-	local inner = CityLayout.INNER_SIZE
+local function buildLand(city: Folder)
+	local land = makeFolder("Land", city)
+	local origin = LandGrid.ORIGIN
+	local cell = LandGrid.CELL_SIZE
+	local sizeX, sizeZ = LandGrid.CELLS_X * cell, LandGrid.CELLS_Z * cell
+	local top = LandGrid.TOP
 
-	local x = center.X - inner.X / 2 + width / 2 + (column - 1) * (width + gap)
-	local z = center.Z + inner.Y / 2 - depth / 2 - (row - 1) * (depth + gap)
-	-- Row A (the first row) faces the south street (+Z). The last row faces the north street.
-	local facing = if row == 1 then Vector3.zAxis else -Vector3.zAxis
-
-	local plotId = `{ROW_LETTERS[row]}{column}`
-	local isCorner = column == 1 or column == CityLayout.PLOT_COLUMNS
-	local plazaHalf = CityLayout.PLAZA_SIZE.X / 2
-	local facesPlaza = row == 1
-		and x + width / 2 > CityLayout.PLAZA_CENTER.X - plazaHalf
-		and x - width / 2 < CityLayout.PLAZA_CENTER.X + plazaHalf
-	local price = LandPricing.startingOffer({
-		width = width,
-		depth = depth,
-		isCorner = isCorner,
-		facesPlaza = facesPlaza,
-	})
-
-	local model = Instance.new("Model")
-	model.Name = `Plot_{plotId}`
-
-	local top = CityLayout.PLOT_TOP
-	local ground = makeSlab("Ground", x, z, width, depth, top, 0.4)
+	local ground = makeSlab("LandGround", origin.X + sizeX / 2, origin.Z + sizeZ / 2, sizeX, sizeZ, top, 0.4)
 	ground.Material = Enum.Material.Grass
 	ground.Color = COLORS.grass
-	ground.Parent = model
-	model.PrimaryPart = ground
+	ground:SetAttribute("CellSize", cell)
+	ground:SetAttribute("CellsX", LandGrid.CELLS_X)
+	ground:SetAttribute("CellsZ", LandGrid.CELLS_Z)
+	ground.Parent = land
 
-	-- Glowing green outline means "for sale".
-	local border = Instance.new("Folder")
-	border.Name = "Border"
-	border.Parent = model
+	-- Faint lines marking out the 10 x 10 squares
+	local lines = makeFolder("GridLines", land)
+	for i = 1, LandGrid.CELLS_X - 1 do
+		local line =
+			makeMarking("GridLine", origin.X + i * cell, origin.Z + sizeZ / 2, 0.4, sizeZ, top + 0.02, COLORS.gridLine)
+		line.Parent = lines
+	end
+	for i = 1, LandGrid.CELLS_Z - 1 do
+		local line =
+			makeMarking("GridLine", origin.X + sizeX / 2, origin.Z + i * cell, sizeX, 0.4, top + 0.02, COLORS.gridLine)
+		line.Parent = lines
+	end
+
+	-- Glowing green outline around all the land means "for sale".
+	local border = makeFolder("Border", land)
 	local edge = 0.6
 	for _, piece in
 		{
-			{ x, z - depth / 2 + edge / 2, width, edge },
-			{ x, z + depth / 2 - edge / 2, width, edge },
-			{ x - width / 2 + edge / 2, z, edge, depth - edge * 2 },
-			{ x + width / 2 - edge / 2, z, edge, depth - edge * 2 },
+			{ origin.X + sizeX / 2, origin.Z + edge / 2, sizeX, edge },
+			{ origin.X + sizeX / 2, origin.Z + sizeZ - edge / 2, sizeX, edge },
+			{ origin.X + edge / 2, origin.Z + sizeZ / 2, edge, sizeZ - edge * 2 },
+			{ origin.X + sizeX - edge / 2, origin.Z + sizeZ / 2, edge, sizeZ - edge * 2 },
 		}
 	do
 		local line = makeMarking("Edge", piece[1], piece[2], piece[3], piece[4], top + 0.1, COLORS.available)
@@ -375,19 +353,22 @@ local function buildPlot(parent: Instance, row: number, column: number)
 		line.Parent = border
 	end
 
-	local signPosition = Vector3.new(x + width / 2 - 6, top, z + facing.Z * (depth / 2 - 3))
-	buildSign(model, signPosition, facing, plotId, price, width, depth)
-
-	model:SetAttribute("PlotId", plotId)
-	model:SetAttribute("Width", width)
-	model:SetAttribute("Depth", depth)
-	model:SetAttribute("BasePrice", price)
-	model:SetAttribute("IsCorner", isCorner)
-	model:SetAttribute("Status", "Available")
-	model:SetAttribute("OwnerUserId", 0)
-	CollectionService:AddTag(model, CityBuilder.PLOT_TAG)
-
-	model.Parent = parent
+	-- "Land for sale" signs facing both streets
+	local signs = makeFolder("Signs", land)
+	local cheapest = LandGrid.priceRange()
+	local minSide = Config.Land.MIN_SQUARES_PER_SIDE * cell
+	local signLines = {
+		{ "LAND FOR SALE", 0.26, Color3.fromRGB(30, 150, 70) },
+		{ "Choose any size you like", 0.2, Color3.fromRGB(30, 30, 35) },
+		{ `From {LandGrid.formatKTs(cheapest)} per 10 x 10 square`, 0.16, Color3.fromRGB(30, 30, 35) },
+		{ `Smallest area: {minSide} x {minSide} studs`, 0.13, Color3.fromRGB(100, 100, 105) },
+		{ "Press 'Pick land' to see prices", 0.13, Color3.fromRGB(100, 100, 105) },
+	}
+	for _, side in { -1, 1 } do
+		local x = CityLayout.BLOCK_CENTER.X + side * sizeX / 4
+		buildSign(signs, "SouthSign", Vector3.new(x, top, origin.Z + sizeZ - 3), Vector3.zAxis, signLines)
+		buildSign(signs, "NorthSign", Vector3.new(x, top, origin.Z + 3), -Vector3.zAxis, signLines)
+	end
 end
 
 -- Deletes any old Workspace.City and builds a fresh one. Returns the new City folder.
@@ -403,13 +384,7 @@ function CityBuilder.build(): Folder
 
 	buildRoads(city)
 	buildSidewalksAndPlaza(city)
-
-	local plots = makeFolder("Plots", city)
-	for row = 1, CityLayout.PLOT_ROWS do
-		for column = 1, CityLayout.PLOT_COLUMNS do
-			buildPlot(plots, row, column)
-		end
-	end
+	buildLand(city)
 
 	city.Parent = workspace
 	return city

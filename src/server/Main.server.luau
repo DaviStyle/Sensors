@@ -8,11 +8,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local CityBuilder = require(script.Parent.City.CityBuilder)
 
-local city = CityBuilder.build()
-print(`[{Config.GAME_NAME}] City built with {#city.Plots:GetChildren()} land plots`)
+CityBuilder.build()
+print(`[{Config.GAME_NAME}] City built: {LandGrid.CELLS_X} x {LandGrid.CELLS_Z} squares of land for sale`)
 
 print(`[{Config.GAME_NAME}] Server started (v{Config.VERSION})`)
 

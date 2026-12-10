@@ -10,3 +10,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 print(`[{Config.GAME_NAME}] Client started for {Players.LocalPlayer.Name}`)
+
+local LandPicker = require(script.Parent.LandPicker)
+LandPicker.start()
