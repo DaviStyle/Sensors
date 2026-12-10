@@ -5,7 +5,7 @@
 	Press "Pick land" and the free land lights up as a price map (green squares are cheaper, red ones
 	cost more). Then:
 		- click and drag across free land to choose an area of any size, then press "Mark" to pay
-		  its price and open 3 days of bidding;
+		  its price and open 5 hours of bidding;
 		- or click on land someone has marked (orange) to see the top bid and place a higher one.
 	The panel on the left shows sizes, prices and what's happening.
 
@@ -333,7 +333,7 @@ local function showSelection(selection: LandGrid.Selection)
 		setStatus(`You have {LandGrid.formatKTs(spendable())}. Try a smaller or cheaper area.`, BAD_TEXT)
 		setAction("Not enough KTs", false)
 	else
-		setStatus("Mark it to start 3 days of bidding. If nobody outbids you, it's yours.", GOOD_TEXT)
+		setStatus("Mark it to start 5 hours of bidding. If nobody outbids you, it's yours.", GOOD_TEXT)
 		setAction(`Mark for {LandGrid.formatKTs(price)}`, true)
 	end
 end

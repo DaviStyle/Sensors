@@ -1,10 +1,11 @@
 --[[
 	LandService
-	Buying land and the 3-day bidding. Lives in ServerScriptService.Server.Land.LandService.
+	Buying land and the 5-hour bidding. Lives in ServerScriptService.Server.Land.LandService.
 
 	How it works:
 	1. Mark: a player picks a free area and pays its listed price (from LandGrid). The KTs are held,
-	   and the land is "Marked" for 3 days (2 minutes when testing in Studio).
+	   and the land is "Marked" for 5 hours (2 minutes when testing in Studio).
+	   Nobody is notified: other players only find out by coming across the orange land.
 	2. Bid: anyone else can bid at least 5% more. Their KTs are held and the previous top bidder gets
 	   theirs back straight away. A bid in the last 5 minutes pushes the end back to 5 minutes.
 	3. Finish: when time runs out the top bidder owns the land. If that isn't the first bidder, the

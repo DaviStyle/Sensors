@@ -4,7 +4,7 @@
 	Lives in ReplicatedStorage.Shared.LandClaims.
 
 	A claim is a rectangle of land squares (see LandGrid) with a status:
-		"Marked"  someone paid the listed price and the 3-day bidding is running
+		"Marked"  someone paid the listed price and the 5-hour bidding is running
 		"Owned"   bidding finished; the top bidder owns it
 ]]
 

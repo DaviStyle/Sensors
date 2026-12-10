@@ -1,13 +1,13 @@
 # Project Genesis
 
-A persistent, player-built open world on Roblox. Players claim land through 3-day auctions, build homes and businesses, and shape a living city together.
+A persistent, player-built open world on Roblox. Players claim land through 5-hour auctions, build homes and businesses, and shape a living city together.
 
 Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly empty city. The players are the ones who fill it: they discover plots, compete for land, build on it, open businesses, and turn the world into something new every week.
 
 ## Core ideas
 
 - **Persistent world.** Land, buildings and progress stay after a player logs out.
-- **Land economy.** A player marks an open plot with a starting offer. That opens a 3-day window where others can outbid them. If nobody does, the claim goes through at the offered price. Location, scarcity and demand drive land value over time.
+- **Land economy.** A player marks an open plot with a starting offer. That opens a 5-hour window where others who come across it can outbid them. If nobody does, the claim goes through at the offered price. Location, scarcity and demand drive land value over time.
 - **Flexible building.** Place ready-made structures from a catalogue, customize them, or build from scratch inside your plot's limits.
 - **Player-driven economy.** Rent, businesses and services run by players, not scripted shops.
 - **First or third person.** Players choose the camera they prefer.
@@ -18,7 +18,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | --- | --- | --- |
 | 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
 | 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
-| 3. Land system | Plot discovery, land-mark claims, 3-day timer, bidding, ownership | In progress (marking, bidding, ownership done) |
+| 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | In progress (marking, bidding, ownership done) |
 | 4. Construction MVP | Catalogue structures, placement, customization, plot limits | Planned |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
 | 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
@@ -45,13 +45,13 @@ Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares,
 - Every square has its own price in KTs. Squares along a street cost more, corners a bit more again, and squares near the spawn plaza cost more the closer they are.
 - The price of an area is all of its squares added up, so bigger and better-placed land costs more.
 
-### Buying land (the 3-day bidding)
+### Buying land (the 5-hour bidding)
 
-1. **Mark:** press **Pick land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 3 days of bidding.
+1. **Mark:** press **Pick land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 5 hours of bidding. Nobody gets a notification: other players only find out if they come across the orange land.
 2. **Bid:** anyone else can click the orange land and bid at least 5% more. When someone outbids you, your KTs come straight back. A bid in the last 5 minutes pushes the end back to 5 minutes, so nobody can snipe at the last second.
 3. **Owned:** when time runs out, the top bidder owns the land (it turns blue). If the first bidder lost, the game gives them **2% of the listed price** as KTs.
 
-When you test in Studio, bidding lasts 2 minutes instead of 3 days, and test data is kept apart from real players' data.
+When you test in Studio, bidding lasts 2 minutes instead of 5 hours, and test data is kept apart from real players' data.
 
 ### Where the code is
 

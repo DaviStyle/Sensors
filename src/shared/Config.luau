@@ -19,7 +19,7 @@ Config.Currency = {
 -- Land. Prices are placeholders to tune once players are testing.
 Config.Land = {
 	-- Bidding
-	AUCTION_DURATION_SECONDS = 3 * 24 * 60 * 60, -- 3-day land-mark window
+	AUCTION_DURATION_SECONDS = 5 * 60 * 60, -- bidding stays open for 5 hours after land is marked
 	STUDIO_AUCTION_SECONDS = 120, -- much shorter when testing in Studio, so you can see it finish
 	MIN_BID_INCREASE = 0.05, -- a new bid must beat the top bid by at least 5%
 	LATE_BID_EXTENSION_SECONDS = 5 * 60, -- a bid in the last 5 minutes pushes the end back to 5 minutes
