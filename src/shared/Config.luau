@@ -21,7 +21,7 @@ Config.Land = {
 	AUCTION_DURATION_SECONDS = 3 * 24 * 60 * 60, -- 3-day land-mark window
 
 	-- Every 10 x 10 square of land costs SQUARE_BASE_PRICE KTs, times these location bonuses:
-	SQUARE_BASE_PRICE = 10,
+	SQUARE_BASE_PRICE = 500, -- a 60 x 60 area (36 squares) comes to roughly 20,000 KTs
 	STREET_FRONT_BONUS = 1.3, -- squares along a street
 	CORNER_BONUS = 1.2, -- extra on top, for squares on a corner (two streets)
 	PLAZA_BONUS_MAX = 0.6, -- up to +60% for squares closest to the spawn plaza...
