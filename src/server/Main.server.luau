@@ -9,6 +9,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local CityBuilder = require(script.Parent.City.CityBuilder)
+
+local city = CityBuilder.build()
+print(`[{Config.GAME_NAME}] City built with {#city.Plots:GetChildren()} land plots`)
+
 print(`[{Config.GAME_NAME}] Server started (v{Config.VERSION})`)
 
 Players.PlayerAdded:Connect(function(player)

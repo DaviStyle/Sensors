@@ -16,8 +16,8 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 | Phase | Goal | Status |
 | --- | --- | --- |
-| 1. Setup | Studio, Rojo project, repo, AI tooling | In progress |
-| 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | Next |
+| 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
+| 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
 | 3. Land system | Plot discovery, land-mark claims, 3-day timer, bidding, ownership | Planned |
 | 4. Construction MVP | Catalogue structures, placement, customization, plot limits | Planned |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
@@ -26,6 +26,18 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | 8. Inactivity rules | Warnings, grace period, review before inactive land is resold | Planned |
 | 9. Test & harden | Exploit testing, data consistency, moderation, performance | Planned |
 | 10. Launch | Private test, small public launch, iterate | Planned |
+
+## The city
+
+The city is built by code, not by hand, so it can grow block by block:
+
+- `src/shared/CityLayout.luau` holds the measurements: street width, plot size, how many plots, where the spawn plaza is. Change a number, press Play, and the city is rebuilt to match.
+- `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and land plots inside `Workspace.City` every time the server starts.
+- `src/shared/LandPricing.luau` works out each plot's starting offer (bigger, corner and plaza-facing plots cost more). The numbers it uses live in `Config.Land`.
+
+The first block has 8 plots (A1 to A4 face the spawn plaza, B1 to B4 face the north street). Each plot is a Model tagged `LandPlot` with attributes the land system will use: `PlotId`, `Width`, `Depth`, `BasePrice`, `IsCorner`, `Status` and `OwnerUserId`.
+
+> **Note:** everything inside `Workspace.City` is deleted and rebuilt when the game starts. Put anything you build by hand in a different folder.
 
 ## Tech stack
 
