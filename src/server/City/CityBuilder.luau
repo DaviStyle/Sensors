@@ -173,15 +173,134 @@ local function buildStreetLight(parent: Instance, position: Vector3, facing: Vec
 		Color = COLORS.lamp,
 	})
 	lamp.Parent = model
+	lamp:AddTag("NightLight")
 
 	local light = Instance.new("PointLight")
 	light.Color = COLORS.lamp
-	light.Range = 32
-	light.Brightness = 1.2
+	light.Range = 40
+	light.Brightness = 1.6
 	light.Parent = lamp
 
 	model.PrimaryPart = pole
 	model.Parent = parent
+end
+
+-- A park bench players can sit on, facing `facing`.
+local function buildBench(parent: Instance, position: Vector3, facing: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "Bench"
+	local look = CFrame.lookAt(position, position + facing)
+	local wood = Color3.fromRGB(150, 100, 60)
+	for _, x in { -2.6, 2.6 } do
+		makePart({
+			Name = "Leg",
+			Size = Vector3.new(0.4, 1.8, 1.8),
+			CFrame = look * CFrame.new(x, 0.9, 0),
+			Material = Enum.Material.Metal,
+			Color = COLORS.pole,
+			Parent = model,
+		})
+	end
+	local seat = Instance.new("Seat")
+	seat.Name = "Seat"
+	seat.Anchored = true
+	seat.Size = Vector3.new(6, 0.4, 2)
+	seat.CFrame = look * CFrame.new(0, 2, 0)
+	seat.Material = Enum.Material.Wood
+	seat.Color = wood
+	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.Parent = model
+	makePart({
+		Name = "Back",
+		Size = Vector3.new(6, 1.6, 0.3),
+		CFrame = look * CFrame.new(0, 3.2, 1) * CFrame.Angles(math.rad(-12), 0, 0),
+		Material = Enum.Material.Wood,
+		Color = wood,
+		Parent = model,
+	})
+	model.PrimaryPart = seat
+	model.Parent = parent
+end
+
+-- A round tree in a stone planter with flowers.
+local function buildTree(parent: Instance, position: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "Tree"
+	makePart({
+		Name = "Planter",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.2, 7, 7),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(150, 145, 140),
+		Parent = model,
+	})
+	makePart({
+		Name = "Soil",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.2, 6.2, 6.2),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Grass,
+		Color = Color3.fromRGB(80, 120, 55),
+		Parent = model,
+	})
+	for i, color in { Color3.fromRGB(240, 90, 120), Color3.fromRGB(250, 210, 80), Color3.fromRGB(170, 110, 230) } do
+		local angle = i * math.pi * 2 / 3
+		makePart({
+			Name = "Flowers",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1.4, 1.4, 1.4),
+			Position = position + Vector3.new(math.cos(angle) * 2.2, 1.6, math.sin(angle) * 2.2),
+			Material = Enum.Material.SmoothPlastic,
+			Color = color,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+	makePart({
+		Name = "Trunk",
+		Size = Vector3.new(1.2, 9, 1.2),
+		Position = position + Vector3.new(0, 5.5, 0),
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(110, 75, 45),
+		Parent = model,
+	})
+	for _, spot in
+		{ Vector3.new(0, 11, 0), Vector3.new(-2.2, 9.5, 1), Vector3.new(2.2, 9.8, -1), Vector3.new(0.4, 13, 0.4) }
+	do
+		makePart({
+			Name = "Leaves",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(6.5, 6.5, 6.5),
+			Position = position + spot,
+			Material = Enum.Material.Grass,
+			Color = Color3.fromRGB(70, 140, 60),
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+	model.Parent = parent
+end
+
+-- Benches around the spawn, and trees in planters further out.
+local function buildPlazaPark(parent: Instance)
+	local park = makeFolder("Park", parent)
+	local center = CityLayout.PLAZA_CENTER
+	local top = CityLayout.SIDEWALK_TOP
+	for _, dir in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		local side = Vector3.new(dir.Z, 0, dir.X)
+		for _, along in { -9, 9 } do
+			local at = center + dir * 24 + side * along
+			buildBench(park, Vector3.new(at.X, top, at.Z), -dir)
+		end
+	end
+	for _, corner in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+		for _, spot in { Vector2.new(36, 36), Vector2.new(20, 40), Vector2.new(40, 20) } do
+			local x = center.X + corner.X * spot.X
+			local z = center.Z + corner.Y * spot.Y
+			buildTree(park, Vector3.new(x, top, z))
+		end
+	end
 end
 
 -- The paved spawn plaza inside the ring road, with street lights at its corners.
@@ -204,6 +323,7 @@ local function buildSidewalksAndPlaza(city: Folder)
 		local sideways = Vector3.new(center.X + corner.X * halfX, base, center.Z + corner.Y * (halfZ - 30))
 		buildStreetLight(lights, sideways, Vector3.new(corner.X, 0, 0))
 	end
+	buildPlazaPark(walks)
 end
 
 -- A sign on a post. `lines` is a list of { text, height (share of the board), colour }.

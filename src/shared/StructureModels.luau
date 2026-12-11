@@ -118,6 +118,7 @@ end
 local function lamp(model: Model, position: Vector3)
 	local p = part(model, "Lamp", Vector3.new(0.6, 0.9, 0.4), position)
 	fixed(p, Color3.fromRGB(255, 220, 150), Enum.Material.Neon)
+	p:AddTag("NightLight")
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 210, 150)
 	light.Range = 12
@@ -548,6 +549,7 @@ local builders: { [string]: (Model) -> () } = {
 		part(model, "Arm", Vector3.new(0.4, 0.4, 3), Vector3.new(0, 12.8, -1.5), "Main")
 		local bulb = part(model, "Lamp", Vector3.new(1.2, 0.5, 1.6), Vector3.new(0, 12.4, -3), "Trim")
 		bulb.Material = Enum.Material.Neon
+		bulb:AddTag("NightLight")
 		local light = Instance.new("SpotLight")
 		light.Face = Enum.NormalId.Bottom
 		light.Range = 24

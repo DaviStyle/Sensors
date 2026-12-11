@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.14.0"
+Config.VERSION = "0.15.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -42,6 +42,15 @@ Config.Earn = {
 		FASTEST_SPEED = 110, -- studs a second; arriving faster than this isn't paid (teleporting)
 		COOLDOWN_SECONDS = 45, -- wait between jobs
 	},
+}
+
+-- Day and night. Lamps tagged "NightLight" switch on in the evening and off in the morning.
+Config.DayNight = {
+	DAY_MINUTES = 14, -- real minutes from 6 am to 6 pm
+	NIGHT_MINUTES = 6, -- real minutes from 6 pm to 6 am
+	START_HOUR = 9, -- the time when a server starts
+	LIGHTS_ON = 17.8, -- lamps come on at about 5:50 pm...
+	LIGHTS_OFF = 6.4, -- ...and go off at about 6:25 am
 }
 
 Config.KTShop = {

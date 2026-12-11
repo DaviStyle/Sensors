@@ -40,6 +40,12 @@ The world is built by code, not by hand. Players spawn in a plaza in the middle 
 
 One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
+## Day and night
+
+The sun moves across the sky: a full day takes 20 real minutes (14 of daytime, 6 of night). In the evening the street lamps, building lamps and street light pieces switch on, and they go off in the morning. To make another lamp do this, give its part the tag `NightLight`. The timings are in `Config.DayNight`.
+
+The spawn plaza has benches you can sit on and trees in flower planters.
+
 ## Earning KTs
 
 Open the menu and press **Earn KTs**:
