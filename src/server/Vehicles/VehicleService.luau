@@ -41,17 +41,41 @@ local function park(model: Model)
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
 end
 
+-- Put someone who just got out next to the vehicle, and stop the seat grabbing them straight back.
+local function stepOut(model: Model, seat: Seat | VehicleSeat, humanoid: Humanoid)
+	seat.Disabled = true
+	task.delay(1.5, function()
+		if seat.Parent then
+			seat.Disabled = false
+		end
+	end)
+	local root = model.PrimaryPart
+	local character = humanoid.Parent
+	if not (root and character and character:IsA("Model")) then
+		return
+	end
+	local _, size = model:GetBoundingBox()
+	-- Out on the seat's side of the vehicle, standing up, facing the same way
+	local side = if seat.CFrame:PointToObjectSpace(root.Position).X >= 0 then -1 else 1
+	local offset = root.CFrame:VectorToWorldSpace(Vector3.new(side * (size.X / 2 + 2.5), 0, 0))
+	local spot = root.Position + offset + Vector3.new(0, 3, 0)
+	local look = root.CFrame.LookVector
+	character:PivotTo(CFrame.lookAt(spot, spot + Vector3.new(look.X, 0, look.Z)))
+end
+
 local function watchSeat(model: Model, owner: Player)
 	local seat = model:FindFirstChild("DriverSeat") :: VehicleSeat
 	local root = model.PrimaryPart :: BasePart
+	local lastDriver: Humanoid? = nil
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local humanoid = seat.Occupant
 		if not humanoid then
-			task.delay(0.2, function()
-				if model.Parent and not seat.Occupant then
-					park(model)
-				end
-			end)
+			local leaving = lastDriver
+			lastDriver = nil
+			park(model)
+			if leaving then
+				stepOut(model, seat, leaving)
+			end
 			return
 		end
 		local driver = Players:GetPlayerFromCharacter(humanoid.Parent)
@@ -64,9 +88,24 @@ local function watchSeat(model: Model, owner: Player)
 			humanoid.Sit = false
 			return
 		end
+		lastDriver = humanoid
 		root.Anchored = false
 		root:SetNetworkOwner(owner)
 	end)
+
+	local passenger = model:FindFirstChild("PassengerSeat") :: Seat?
+	if passenger then
+		local lastRider: Humanoid? = nil
+		passenger:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if passenger.Occupant then
+				lastRider = passenger.Occupant
+			elseif lastRider then
+				local leaving = lastRider
+				lastRider = nil
+				stepOut(model, passenger, leaving)
+			end
+		end)
+	end
 end
 
 -- A clear spot on the ground a little in front of the player, or nil if there's no room.
@@ -200,11 +239,13 @@ local function spawnVehicle(player: Player, kind: any, colorIndex: any): (boolea
 		end
 		if who == player then
 			if not seat.Occupant then
+				seat.Disabled = false
 				seat:Sit(h)
 			end
 		else
 			local passenger = model:FindFirstChild("PassengerSeat") :: Seat?
 			if passenger and not passenger.Occupant then
+				passenger.Disabled = false
 				passenger:Sit(h)
 			end
 		end

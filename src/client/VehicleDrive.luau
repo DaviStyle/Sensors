@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local Hud = require(script.Parent.Hud)
+
 local VehicleDrive = {}
 
 local player = Players.LocalPlayer
@@ -21,6 +23,47 @@ local player = Players.LocalPlayer
 function VehicleDrive.start()
 	local speed = 0
 	local current: Model? = nil
+
+	-- A "Get out" button while you're in any vehicle seat (Space works too)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "VehicleControls"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 5
+	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
+	local exit = Instance.new("TextButton")
+	exit.Name = "GetOut"
+	exit.AnchorPoint = Vector2.new(0.5, 1)
+	exit.Position = UDim2.new(0.5, 0, 1, -Hud.PROMPT_BOTTOM)
+	exit.Size = UDim2.fromOffset(170, 38)
+	exit.BackgroundColor3 = Color3.fromRGB(200, 70, 70)
+	exit.Font = Enum.Font.GothamBold
+	exit.TextSize = 16
+	exit.TextColor3 = Color3.new(1, 1, 1)
+	exit.Text = "Get out  (Space)"
+	exit.Visible = false
+	exit.Parent = gui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, 19)
+	round.Parent = exit
+	exit.Activated:Connect(function()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.SeatPart then
+			humanoid.Sit = false
+			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local seat = humanoid and humanoid.SeatPart
+			local inVehicle = seat ~= nil and seat.Parent ~= nil and seat.Parent:GetAttribute("Kind") ~= nil
+			exit.Visible = inVehicle
+		end
+	end)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
