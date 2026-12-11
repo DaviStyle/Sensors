@@ -1,0 +1,718 @@
+--[[
+	BuildTool
+	The "Build" menu for land you own. Lives in StarterPlayer.StarterPlayerScripts.Client.BuildTool.
+
+	The Build button appears once you own land. The menu has three tabs:
+		Buildings  ready-made houses, shops, towers, trees, paving
+		Roads      road squares, zebra crossings, sidewalks, street lights, fences, benches
+		Scratch    basic pieces (blocks, walls, windows, floors, pillars, roof slopes) that you
+		           stack into your own design: point at the ground or at another piece
+	Under the tabs you pick the colour, trim colour and material. Move the mouse over your land to
+	see where it goes (green = fits, red = doesn't), press R or Turn to turn it, and click to place.
+	"Paint" recolours something you already built with the chosen colours, "Remove" takes it away.
+
+	This script only asks. The server (BuildService) checks every request and decides.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local BuildCatalog = require(ReplicatedStorage.Shared.BuildCatalog)
+local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
+local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
+
+local BuildTool = {}
+
+local player = Players.LocalPlayer
+
+local ON = Color3.fromRGB(40, 160, 80)
+local OFF = Color3.fromRGB(90, 95, 105)
+local PICKED = Color3.fromRGB(70, 110, 200)
+local GOOD = Color3.fromRGB(120, 230, 140)
+local BAD = Color3.fromRGB(255, 120, 110)
+local FITS = Color3.fromRGB(80, 220, 120)
+local BLOCKED = Color3.fromRGB(230, 70, 70)
+
+type Target = { which: string, id: string, instance: Instance }
+
+local isOpen = false
+local isBusy = false
+local tab = "Buildings"
+local chosen: string? = nil -- item or piece id
+local mode = "Place" -- "Place", "Paint" or "Remove"
+local rotation = 0
+local look = { color = 1, trim = 1, material = 1 }
+local mouseAt: Vector3? = nil -- last mouse position on screen
+local onOpen: (() -> ())? = nil
+
+local buildButton: TextButton
+local panel: ScrollingFrame
+local statusLabel: TextLabel
+local tabButtons: { [string]: TextButton } = {}
+local choiceGrid: Frame
+local choiceButtons: { [string]: TextButton } = {}
+local colorSwatches: { GuiButton } = {}
+local trimSwatches: { GuiButton } = {}
+local trimSection: { GuiObject } = {}
+local materialButtons: { TextButton } = {}
+local modeButtons: { [string]: TextButton } = {}
+local preview: Folder
+local ghostBox: Part
+local ghostWedge: WedgePart
+local highlight: SelectionBox
+local claimsFolder: Instance
+local structuresFolder: Instance
+
+-- Small helpers ------------------------------------------------------------------------------
+
+local function addCorner(parent: Instance, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+local function textButton(name: string, text: string, parent: Instance, order: number?): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.LayoutOrder = order or 0
+	button.BackgroundColor3 = OFF
+	button.Font = Enum.Font.GothamBold
+	button.TextScaled = true
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Text = text
+	button.AutoButtonColor = true
+	button.Parent = parent
+	addCorner(button, 6)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 5)
+	padding.PaddingBottom = UDim.new(0, 5)
+	padding.PaddingLeft = UDim.new(0, 4)
+	padding.PaddingRight = UDim.new(0, 4)
+	padding.Parent = button
+	return button
+end
+
+local function label(text: string, parent: Instance, order: number, height: number): TextLabel
+	local l = Instance.new("TextLabel")
+	l.LayoutOrder = order
+	l.Size = UDim2.new(1, 0, 0, height)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextScaled = true
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.TextColor3 = Color3.fromRGB(220, 220, 225)
+	l.Text = text
+	l.Parent = parent
+	return l
+end
+
+local function row(parent: Instance, order: number, height: number, columns: number): Frame
+	local frame = Instance.new("Frame")
+	frame.LayoutOrder = order
+	frame.Size = UDim2.new(1, 0, 0, height)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundTransparency = 1
+	frame.Parent = parent
+	local grid = Instance.new("UIGridLayout")
+	grid.CellPadding = UDim2.fromOffset(4, 4)
+	grid.CellSize = UDim2.new(1 / columns, -4, 0, height)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = frame
+	return frame
+end
+
+local function setStatus(text: string, color: Color3?)
+	statusLabel.Text = text
+	statusLabel.TextColor3 = color or Color3.fromRGB(220, 220, 225)
+end
+
+local function attributeRect(model: Instance): LandClaims.Rect
+	return {
+		minX = model:GetAttribute("MinX"),
+		minZ = model:GetAttribute("MinZ"),
+		maxX = model:GetAttribute("MaxX"),
+		maxZ = model:GetAttribute("MaxZ"),
+	}
+end
+
+local function myClaims(): { Instance }
+	local list = {}
+	for _, claim in claimsFolder:GetChildren() do
+		if claim:GetAttribute("Status") == "Owned" and claim:GetAttribute("OwnerUserId") == player.UserId then
+			table.insert(list, claim)
+		end
+	end
+	return list
+end
+
+local function cellsInside(inner: LandClaims.Rect, outer: LandClaims.Rect): boolean
+	return inner.minX >= outer.minX
+		and inner.maxX <= outer.maxX
+		and inner.minZ >= outer.minZ
+		and inner.maxZ <= outer.maxZ
+end
+
+-- Same rules as the server, so the preview colour is right before you click.
+local function itemFits(rect: LandClaims.Rect): boolean
+	local inside = false
+	for _, claim in myClaims() do
+		if cellsInside(rect, attributeRect(claim)) then
+			inside = true
+		end
+	end
+	if not inside then
+		return false
+	end
+	for _, structure in structuresFolder:GetChildren() do
+		if structure:GetAttribute("StructureId") and LandClaims.overlaps(attributeRect(structure), rect) then
+			return false
+		end
+	end
+	return true
+end
+
+local function pieceFits(center: Vector3, size: Vector3, bottom: number): boolean
+	if bottom + size.Y > BuildCatalog.MAX_BUILD_HEIGHT + 0.01 then
+		return false
+	end
+	local origin = LandGrid.ORIGIN
+	local cell = LandGrid.CELL_SIZE
+	for _, claim in myClaims() do
+		local rect = attributeRect(claim)
+		local minX, maxX = origin.X + (rect.minX - 1) * cell, origin.X + rect.maxX * cell
+		local minZ, maxZ = origin.Z + (rect.minZ - 1) * cell, origin.Z + rect.maxZ * cell
+		if
+			center.X - size.X / 2 >= minX - 0.01
+			and center.X + size.X / 2 <= maxX + 0.01
+			and center.Z - size.Z / 2 >= minZ - 0.01
+			and center.Z + size.Z / 2 <= maxZ + 0.01
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Pointing at the world ------------------------------------------------------------------------
+
+local function rayFromMouse(): Ray?
+	if not mouseAt then
+		return nil
+	end
+	return workspace.CurrentCamera:ScreenPointToRay(mouseAt.X, mouseAt.Y)
+end
+
+local function cellUnderMouse(): (number?, number?)
+	local ray = rayFromMouse()
+	if not ray or ray.Direction.Y >= 0 then
+		return nil, nil
+	end
+	local distance = (LandGrid.TOP - ray.Origin.Y) / ray.Direction.Y
+	return LandGrid.worldToCell(ray.Origin + ray.Direction * distance, false)
+end
+
+local function castFromMouse(): RaycastResult?
+	local ray = rayFromMouse()
+	if not ray then
+		return nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { preview, player.Character :: Instance }
+	return workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+end
+
+-- Your own built thing under the mouse, for Paint and Remove.
+local function targetUnderMouse(): Target?
+	local hit = castFromMouse()
+	local instance: Instance? = hit and hit.Instance
+	while instance and instance ~= structuresFolder do
+		local pieceId = instance:GetAttribute("PieceId")
+		local structureId = instance:GetAttribute("StructureId")
+		if pieceId or structureId then
+			if instance:GetAttribute("OwnerUserId") ~= player.UserId then
+				return nil
+			end
+			return {
+				which = if pieceId then "piece" else "item",
+				id = pieceId or structureId,
+				instance = instance,
+			}
+		end
+		instance = instance.Parent
+	end
+	return nil
+end
+
+-- Where a scratch piece would go: on top of, or next to, whatever the mouse points at.
+local function piecePlacement(): (Vector3?, number?)
+	local hit = castFromMouse()
+	if not hit or not chosen then
+		return nil, nil
+	end
+	local size = BuildCatalog.pieceSize(chosen, rotation)
+	local normal = hit.Normal
+	local position = hit.Position
+	local bottom
+	local center = position
+	if normal.Y > 0.5 then
+		bottom = position.Y - LandGrid.TOP
+	elseif normal.Y < -0.5 then
+		bottom = position.Y - LandGrid.TOP - size.Y
+	else
+		-- Against a side: sit level with what was hit, pushed out by half the piece
+		local part = hit.Instance
+		local partBottom = part.Position.Y - part.Size.Y / 2
+		bottom = if part:GetAttribute("PieceId")
+			then partBottom - LandGrid.TOP
+			else position.Y - LandGrid.TOP - size.Y / 2
+		local extent = math.abs(normal.X) * size.X + math.abs(normal.Z) * size.Z
+		center = position + Vector3.new(normal.X, 0, normal.Z).Unit * (extent / 2)
+	end
+	local x, z, snappedBottom = BuildCatalog.snapPiece(chosen, rotation, center.X, center.Z, bottom)
+	return Vector3.new(x, LandGrid.TOP + snappedBottom + size.Y / 2, z), snappedBottom
+end
+
+-- Preview ------------------------------------------------------------------------------------
+
+local function hidePreview()
+	ghostBox.Parent = nil
+	ghostWedge.Parent = nil
+	highlight.Adornee = nil
+end
+
+local function updatePreview()
+	hidePreview()
+	if not isOpen then
+		return
+	end
+	if mode ~= "Place" then
+		local target = targetUnderMouse()
+		if target then
+			highlight.Color3 = if mode == "Remove" then BLOCKED else PICKED
+			highlight.Adornee = target.instance
+		end
+		return
+	end
+	if not chosen then
+		return
+	end
+	if tab == "Scratch" then
+		local center, bottom = piecePlacement()
+		if not center or not bottom then
+			return
+		end
+		local info = BuildCatalog.pieces[chosen]
+		local ghost: BasePart = if info.shape == "Wedge" then ghostWedge else ghostBox
+		ghost.Size = info.size
+		ghost.CFrame = CFrame.new(center) * BuildCatalog.turn(rotation)
+		ghost.Color = if pieceFits(center, BuildCatalog.pieceSize(chosen, rotation), bottom) then FITS else BLOCKED
+		ghost.Parent = preview
+	else
+		local x, z = cellUnderMouse()
+		if not x or not z then
+			return
+		end
+		local sizeX, sizeZ = BuildCatalog.footprint(chosen, rotation)
+		local rect = { minX = x, minZ = z, maxX = x + sizeX - 1, maxZ = z + sizeZ - 1 }
+		local center, size = LandGrid.selectionBounds(rect)
+		local height = math.max(BuildCatalog.items[chosen].height, 0.4)
+		ghostBox.Size = Vector3.new(size.X - 0.4, height, size.Y - 0.4)
+		ghostBox.CFrame = CFrame.new(center + Vector3.new(0, height / 2, 0))
+		ghostBox.Color = if itemFits(rect) then FITS else BLOCKED
+		ghostBox.Parent = preview
+	end
+end
+
+-- Menu state ---------------------------------------------------------------------------------
+
+local function refreshLook()
+	for index, swatch in colorSwatches do
+		(swatch:FindFirstChildOfClass("UIStroke") :: UIStroke).Enabled = index == look.color
+	end
+	for index, swatch in trimSwatches do
+		(swatch:FindFirstChildOfClass("UIStroke") :: UIStroke).Enabled = index == look.trim
+	end
+	for index, button in materialButtons do
+		button.BackgroundColor3 = if index == look.material then PICKED else OFF
+	end
+	for _, thing in trimSection do
+		thing.Visible = tab ~= "Scratch"
+	end
+end
+
+local function refreshButtons()
+	for name, button in tabButtons do
+		button.BackgroundColor3 = if name == tab then PICKED else OFF
+	end
+	for id, button in choiceButtons do
+		button.BackgroundColor3 = if mode == "Place" and id == chosen then PICKED else OFF
+	end
+	for name, button in modeButtons do
+		if name ~= "Turn" then
+			button.BackgroundColor3 = if mode == name then PICKED else Color3.fromRGB(60, 64, 74)
+		end
+	end
+	refreshLook()
+end
+
+local function setStatusForState()
+	if mode == "Paint" then
+		setStatus("Pick colours, then click something you built to paint it.")
+	elseif mode == "Remove" then
+		setStatus("Click something you built to remove it.")
+	elseif not chosen then
+		setStatus(if tab == "Scratch" then "Pick a piece to stack." else "Pick something to build.")
+	elseif tab == "Scratch" then
+		setStatus("Point at the ground or another piece and click. R turns it.")
+	else
+		setStatus("Move over your land and click to place it. R turns it.")
+	end
+end
+
+local function choose(id: string?)
+	chosen = id
+	mode = "Place"
+	if id and BuildCatalog.items[id] then
+		local info = BuildCatalog.items[id]
+		look = { color = info.color, trim = info.trim, material = info.material }
+	end
+	refreshButtons()
+	setStatusForState()
+	updatePreview()
+end
+
+local function setMode(newMode: string)
+	mode = if mode == newMode then "Place" else newMode
+	refreshButtons()
+	setStatusForState()
+	updatePreview()
+end
+
+local function fillChoices()
+	for _, button in choiceButtons do
+		button:Destroy()
+	end
+	table.clear(choiceButtons)
+	local ids, names = {}, {}
+	if tab == "Scratch" then
+		for _, id in BuildCatalog.PIECE_ORDER do
+			table.insert(ids, id)
+			names[id] = BuildCatalog.pieces[id].name
+		end
+	else
+		for _, category in BuildCatalog.CATEGORIES do
+			if category.name == tab then
+				for _, id in category.items do
+					table.insert(ids, id)
+					local info = BuildCatalog.items[id]
+					names[id] = if info.size.X * info.size.Y > 1
+						then `{info.name} {info.size.X}x{info.size.Y}`
+						else info.name
+				end
+			end
+		end
+	end
+	for order, id in ids do
+		local button = textButton(id, names[id], choiceGrid, order)
+		button.Activated:Connect(function()
+			choose(if chosen == id and mode == "Place" then nil else id)
+		end)
+		choiceButtons[id] = button
+	end
+end
+
+local function setTab(newTab: string)
+	tab = newTab
+	fillChoices()
+	choose(nil)
+end
+
+local function setOpen(open: boolean)
+	if open and onOpen then
+		onOpen()
+	end
+	isOpen = open
+	panel.Visible = open
+	buildButton.Text = if open then "Done" else "Build"
+	buildButton.BackgroundColor3 = if open then OFF else ON
+	choose(nil)
+end
+
+local function ask(remoteName: string, ...: any)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild(remoteName)
+	if not remote then
+		return
+	end
+	isBusy = true
+	local ok, message = remote:InvokeServer(...)
+	isBusy = false
+	setStatus(message or "Something went wrong. Try again.", if ok then GOOD else BAD)
+	updatePreview()
+end
+
+local function click()
+	if mode ~= "Place" then
+		local target = targetUnderMouse()
+		if not target then
+			return
+		end
+		if mode == "Remove" then
+			ask("RemoveBuilt", target.which, target.id)
+		else
+			ask("PaintBuilt", target.which, target.id, look)
+		end
+		return
+	end
+	if not chosen then
+		return
+	end
+	if tab == "Scratch" then
+		local center, bottom = piecePlacement()
+		if center and bottom then
+			ask("PlacePiece", chosen, center.X, center.Z, bottom, rotation, look)
+		end
+	else
+		local x, z = cellUnderMouse()
+		if x and z then
+			ask("PlaceStructure", chosen, x, z, rotation, look)
+		end
+	end
+end
+
+-- Building the menu --------------------------------------------------------------------------
+
+local function swatchRow(parent: Instance, order: number, onPick: (number) -> ()): { GuiButton }
+	local frame = Instance.new("Frame")
+	frame.LayoutOrder = order
+	frame.Size = UDim2.new(1, 0, 0, 18)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundTransparency = 1
+	frame.Parent = parent
+	local grid = Instance.new("UIGridLayout")
+	grid.CellPadding = UDim2.fromOffset(3, 3)
+	grid.CellSize = UDim2.fromOffset(16, 16)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = frame
+	local swatches = {}
+	for index, entry in BuildCatalog.COLORS do
+		local swatch = Instance.new("TextButton")
+		swatch.Name = entry.name
+		swatch.Text = ""
+		swatch.LayoutOrder = index
+		swatch.BackgroundColor3 = entry.color
+		swatch.Parent = frame
+		addCorner(swatch, 4)
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = Color3.new(1, 1, 1)
+		stroke.Thickness = 2
+		stroke.Enabled = false
+		stroke.Parent = swatch
+		swatch.Activated:Connect(function()
+			onPick(index)
+		end)
+		table.insert(swatches, swatch)
+	end
+	return swatches
+end
+
+local function buildGui()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BuildToolGui"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	buildButton = textButton("BuildButton", "Build", gui)
+	buildButton.AnchorPoint = Vector2.new(0.5, 1)
+	buildButton.Position = UDim2.new(0.5, 220, 1, -24)
+	buildButton.Size = UDim2.fromOffset(200, 50)
+	buildButton.BackgroundColor3 = ON
+	buildButton.Visible = false
+	(buildButton:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0, 12)
+	local buttonPadding = buildButton:FindFirstChildOfClass("UIPadding") :: UIPadding
+	buttonPadding.PaddingTop = UDim.new(0, 10)
+	buttonPadding.PaddingBottom = UDim.new(0, 10)
+
+	-- Bottom right, clear of the chat window (top left) and the wallet (top right). It scrolls
+	-- when the screen is short.
+	panel = Instance.new("ScrollingFrame")
+	panel.Name = "BuildPanel"
+	panel.AnchorPoint = Vector2.new(1, 1)
+	panel.Position = UDim2.new(1, -16, 1, -90)
+	panel.Size = UDim2.new(0, 262, 1, -190)
+	panel.CanvasSize = UDim2.new()
+	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	panel.ScrollBarThickness = 5
+	panel.ScrollingDirection = Enum.ScrollingDirection.Y
+	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 34)
+	panel.BackgroundTransparency = 0.1
+	panel.BorderSizePixel = 0
+	panel.Visible = false
+	panel.Parent = gui
+	addCorner(panel, 12)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(262, 452)
+	limit.Parent = panel
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 10)
+	padding.PaddingBottom = UDim.new(0, 10)
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = panel
+
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 5)
+	list.Parent = panel
+
+	local title = label("Build on your land", panel, 1, 22)
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	title.TextColor3 = Color3.new(1, 1, 1)
+
+	local tabs = row(panel, 2, 26, 3)
+	for order, name in { "Buildings", "Roads", "Scratch" } do
+		local button = textButton(name, name, tabs, order)
+		button.Activated:Connect(function()
+			setTab(name)
+		end)
+		tabButtons[name] = button
+	end
+
+	choiceGrid = row(panel, 3, 28, 2)
+
+	label("Colour", panel, 4, 14)
+	colorSwatches = swatchRow(panel, 5, function(index)
+		look.color = index
+		refreshLook()
+	end)
+	local trimLabel = label("Trim / roof", panel, 6, 14)
+	local trimRow: Frame? = nil
+	trimSwatches = swatchRow(panel, 7, function(index)
+		look.trim = index
+		refreshLook()
+	end)
+	trimRow = (trimSwatches[1] :: GuiButton).Parent :: Frame
+	trimSection = { trimLabel, trimRow :: Frame }
+
+	label("Material", panel, 8, 14)
+	local materials = row(panel, 9, 22, 3)
+	for index, entry in BuildCatalog.MATERIALS do
+		local button = textButton(entry.name, entry.name, materials, index)
+		button.Activated:Connect(function()
+			look.material = index
+			refreshLook()
+		end)
+		table.insert(materialButtons, button)
+	end
+
+	local actions = row(panel, 10, 26, 3)
+	local turn = textButton("Turn", "Turn (R)", actions, 1)
+	turn.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
+	turn.Activated:Connect(function()
+		rotation = (rotation + 1) % 4
+		updatePreview()
+	end)
+	modeButtons.Turn = turn
+	for order, name in { "Paint", "Remove" } do
+		local button = textButton(name, name, actions, order + 1)
+		button.Activated:Connect(function()
+			setMode(name)
+		end)
+		modeButtons[name] = button
+	end
+
+	statusLabel = label("", panel, 11, 34)
+	statusLabel.Font = Enum.Font.Gotham
+	statusLabel.TextWrapped = true
+	statusLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+	-- Previews live under the camera, so only this player sees them
+	preview = Instance.new("Folder")
+	preview.Name = "BuildPreview"
+	preview.Parent = workspace.CurrentCamera
+
+	local function setupGhost(ghost: BasePart)
+		ghost.Name = "Ghost"
+		ghost.Anchored = true
+		ghost.CanCollide = false
+		ghost.CanQuery = false
+		ghost.CanTouch = false
+		ghost.CastShadow = false
+		ghost.Transparency = 0.5
+		ghost.Material = Enum.Material.SmoothPlastic
+	end
+	ghostBox = Instance.new("Part")
+	setupGhost(ghostBox)
+	ghostWedge = Instance.new("WedgePart")
+	setupGhost(ghostWedge)
+
+	highlight = Instance.new("SelectionBox")
+	highlight.LineThickness = 0.15
+	highlight.SurfaceTransparency = 0.8
+	highlight.Parent = preview
+end
+
+function BuildTool.close()
+	if isOpen then
+		setOpen(false)
+	end
+end
+
+function BuildTool.start(options: { onOpen: (() -> ())? }?)
+	onOpen = options and options.onOpen
+	buildGui()
+	local land = workspace:WaitForChild("City"):WaitForChild("Land")
+	claimsFolder = land:WaitForChild("Claims")
+	structuresFolder = land:WaitForChild("Structures")
+	setTab("Buildings")
+
+	buildButton.Activated:Connect(function()
+		setOpen(not isOpen)
+	end)
+
+	-- Show the Build button only to players who own land.
+	local function refreshButton()
+		local owns = #myClaims() > 0
+		buildButton.Visible = owns
+		if not owns then
+			BuildTool.close()
+		end
+		updatePreview()
+	end
+	claimsFolder.ChildAdded:Connect(refreshButton)
+	claimsFolder.ChildRemoved:Connect(refreshButton)
+	structuresFolder.ChildAdded:Connect(updatePreview)
+	structuresFolder.ChildRemoved:Connect(updatePreview)
+	refreshButton()
+
+	UserInputService.InputChanged:Connect(function(input)
+		if isOpen and input.UserInputType == Enum.UserInputType.MouseMovement then
+			mouseAt = input.Position
+			updatePreview()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if not isOpen or gameProcessed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.R then
+			rotation = (rotation + 1) % 4
+			updatePreview()
+			return
+		end
+		local isClick = input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		if not isClick or isBusy then
+			return
+		end
+		mouseAt = input.Position
+		click()
+	end)
+end
+
+return BuildTool

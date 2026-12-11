@@ -39,6 +39,7 @@ local isBusy = false
 local anchorX, anchorZ = 0, 0
 local currentSelection: LandGrid.Selection? = nil
 local selectedClaimId: string? = nil
+local onOpen: (() -> ())? = nil -- lets Main close other tools when this one opens
 
 local gui: ScreenGui
 local pickButton: TextButton
@@ -399,6 +400,9 @@ local function pointerToCell(screenPosition: Vector3, clamp: boolean): (number?,
 end
 
 local function setOpen(open: boolean)
+	if open and onOpen then
+		onOpen()
+	end
 	isOpen = open
 	isDragging = false
 	panel.Visible = open
@@ -459,7 +463,14 @@ local function isPointer(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
-function LandPicker.start()
+function LandPicker.close()
+	if isOpen then
+		setOpen(false)
+	end
+end
+
+function LandPicker.start(options: { onOpen: (() -> ())? }?)
+	onOpen = options and options.onOpen
 	buildGui()
 	buildSelectionMarker()
 	claimsFolder = workspace:WaitForChild("City"):WaitForChild("Land"):WaitForChild("Claims") :: Folder

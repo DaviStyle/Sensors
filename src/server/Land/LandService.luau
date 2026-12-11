@@ -8,9 +8,13 @@
 	   Nobody is notified: other players only find out by coming across the orange land.
 	2. Bid: anyone else can bid at least 5% more. Their KTs are held and the previous top bidder gets
 	   theirs back straight away. A bid in the last 5 minutes pushes the end back to 5 minutes.
-	3. Finish: when time runs out the top bidder owns the land. If that isn't the first bidder, the
-	   game gives the first bidder 2% of the listed price as a thank-you.
-	   (Choosing to turn that 2% into a share of the land comes later.)
+	3. Finish: when time runs out the top bidder owns the land.
+	4. The 2% reward: if the top bidder isn't the first bidder, the game owes the first bidder 2% of
+	   the listed price. They choose:
+	     - "Take KTs": the game pays them the KTs, or
+	     - "Ask for a share": the owner is asked. If the owner accepts, the first bidder gets a 2%
+	       share of the land (not KTs). If the owner refuses, or doesn't answer in time, the game
+	       pays the KTs instead, so the first bidder never ends up with nothing.
 
 	Everything is checked here on the server. Players' devices only ask; they can't decide.
 
@@ -52,6 +56,7 @@ type Bid = {
 
 -- The latest saved copy of this block's claims that this server has seen
 local block: { claims: { [string]: any } } = { claims = {} }
+local blockText = "" -- the last saved data we drew, to skip redrawing when nothing changed
 local lastRequest: { [Player]: number } = {}
 
 local function auctionSeconds(): number
@@ -69,6 +74,11 @@ local function lateBidSeconds(): number
 end
 
 local function use(doc: any)
+	local text = HttpService:JSONEncode(doc or {})
+	if text == blockText then
+		return
+	end
+	blockText = text
 	block = doc or { claims = {} }
 	ClaimVisuals.render(block.claims)
 end
@@ -255,7 +265,13 @@ local function settle(claimId: string)
 		claim.settledAt = os.time()
 		claim.settleTicket = ticket
 		if claim.firstBid.userId ~= claim.topBid.userId then
-			claim.firstBidderReward = math.floor(claim.listPrice * Config.Land.FIRST_BIDDER_REWARD)
+			claim.reward = {
+				userId = claim.firstBid.userId,
+				name = claim.firstBid.name,
+				amount = math.floor(claim.listPrice * Config.Land.FIRST_BIDDER_REWARD),
+				percent = math.floor(Config.Land.FIRST_BIDDER_REWARD * 100 + 0.5),
+				status = "Choosing", -- then "AskingOwner", and finally "PaidKTs" or "ShareGranted"
+			}
 		end
 		return current
 	end)
@@ -268,15 +284,101 @@ local function settle(claimId: string)
 	end
 
 	WalletService.addPlot(claim.ownerUserId)
-	if claim.firstBidderReward then
-		WalletService.give(
-			claim.firstBid.userId,
-			{ kts = claim.firstBidderReward, starter = 0 },
-			"2% reward for being the first bidder"
-		)
-	end
 	print(`[Land] {claimId} now belongs to {claim.ownerName} for {claim.topBid.amount} KTs`)
 	changed(doc)
+end
+
+local function ownerAnswerSeconds(): number
+	if RunService:IsStudio() then
+		return 60
+	end
+	return Config.Land.OWNER_ANSWER_SECONDS
+end
+
+--[[
+	Move a claim's 2% reward from one status to the next. `allowed` checks the latest saved claim
+	(the player's role, the current status). Only the server whose save made the change acts on it,
+	so KTs are never paid twice. Returns the claim after the change, or nil if nothing changed.
+]]
+local function moveReward(claimId: string, toStatus: string, allowed: (any) -> boolean, extra: ((any) -> ())?): any
+	local ticket = HttpService:GenerateGUID(false)
+	local ok, doc = Store.update(CLAIMS, BLOCK_KEY, function(old)
+		local claim = old and old.claims[claimId]
+		if not claim or not claim.reward or not allowed(claim) then
+			return nil
+		end
+		claim.reward.status = toStatus
+		claim.reward.ticket = ticket
+		if extra then
+			extra(claim)
+		end
+		return old
+	end)
+	if not ok or not doc then
+		return nil
+	end
+	local claim = doc.claims[claimId]
+	if not claim or claim.reward.ticket ~= ticket then
+		return nil
+	end
+	changed(doc)
+	return claim
+end
+
+local function payRewardKTs(claim: any, why: string)
+	WalletService.give(claim.reward.userId, { kts = claim.reward.amount, starter = 0 }, why)
+end
+
+-- The first bidder or the owner answers the 2% question.
+local function answerReward(player: Player, claimId: any, choice: any): (boolean, string)
+	if type(claimId) ~= "string" or type(choice) ~= "string" then
+		return false, "Something went wrong. Try again."
+	end
+	local userId = player.UserId
+	local function isFirstBidder(claim)
+		return claim.reward.userId == userId and claim.reward.status == "Choosing"
+	end
+	local function isOwnerBeingAsked(claim)
+		return claim.ownerUserId == userId and claim.reward.status == "AskingOwner"
+	end
+
+	if choice == "TakeKTs" then
+		local claim = moveReward(claimId, "PaidKTs", isFirstBidder)
+		if not claim then
+			return false, "This has already been answered."
+		end
+		payRewardKTs(claim, "2% reward for finding the land first")
+		return true, `{LandGrid.formatKTs(claim.reward.amount)} added to your wallet.`
+	elseif choice == "AskShare" then
+		local claim = moveReward(claimId, "AskingOwner", isFirstBidder, function(latest)
+			latest.reward.askedAt = os.time()
+		end)
+		if not claim then
+			return false, "This has already been answered."
+		end
+		return true, `Asked {claim.ownerName}. If they say no, you get the KTs instead.`
+	elseif choice == "AcceptShare" then
+		local claim = moveReward(claimId, "ShareGranted", isOwnerBeingAsked, function(latest)
+			latest.shares = latest.shares or {}
+			table.insert(latest.shares, {
+				userId = latest.reward.userId,
+				name = latest.reward.name,
+				percent = latest.reward.percent,
+			})
+		end)
+		if not claim then
+			return false, "This has already been answered."
+		end
+		return true, `{claim.reward.name} now has a {claim.reward.percent}% share of your land.`
+	elseif choice == "RefuseShare" then
+		local claim = moveReward(claimId, "PaidKTs", isOwnerBeingAsked)
+		if not claim then
+			return false, "This has already been answered."
+		end
+		payRewardKTs(claim, "2% reward (owner said no to a share)")
+		return true, `OK. The game pays {claim.reward.name} the KTs instead.`
+	end
+	return false, "Something went wrong. Try again."
 end
 
 local function settleFinished()
@@ -284,6 +386,17 @@ local function settleFinished()
 	for id, claim in block.claims do
 		if claim.status == "Marked" and now >= claim.endsAt then
 			settle(id)
+		end
+		-- An owner who doesn't answer in time counts as "no": the first bidder gets the KTs.
+		local reward = claim.reward
+		if reward and reward.status == "AskingOwner" and now - (reward.askedAt or now) >= ownerAnswerSeconds() then
+			local paid = moveReward(id, "PaidKTs", function(latest)
+				return latest.reward.status == "AskingOwner"
+					and os.time() - (latest.reward.askedAt or 0) >= ownerAnswerSeconds()
+			end)
+			if paid then
+				payRewardKTs(paid, "2% reward (owner didn't answer in time)")
+			end
 		end
 	end
 end
@@ -301,10 +414,16 @@ local function makeRemote(name: string): RemoteFunction
 	return remote
 end
 
+-- Every claim in this block, as last saved. Read-only: change claims through this service.
+function LandService.getClaims(): { [string]: any }
+	return block.claims
+end
+
 -- Exposed so the land rules can be tested from Studio without a second real player.
 LandService.markLand = markLand
 LandService.placeBid = placeBid
 LandService.settleFinished = settleFinished
+LandService.answerReward = answerReward
 
 function LandService.start()
 	ClaimVisuals.render({}) -- makes the Claims folder right away, even if loading is slow
@@ -321,6 +440,12 @@ function LandService.start()
 			return false, "Slow down a little."
 		end
 		return placeBid(player, claimId, amount)
+	end
+	makeRemote("AnswerReward").OnServerInvoke = function(player, claimId, choice)
+		if tooSoon(player) then
+			return false, "Slow down a little."
+		end
+		return answerReward(player, claimId, choice)
 	end
 
 	Players.PlayerRemoving:Connect(function(player)

@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.4.0"
+Config.VERSION = "0.5.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -24,6 +24,7 @@ Config.Land = {
 	MIN_BID_INCREASE = 0.05, -- a new bid must beat the top bid by at least 5%
 	LATE_BID_EXTENSION_SECONDS = 5 * 60, -- a bid in the last 5 minutes pushes the end back to 5 minutes
 	FIRST_BIDDER_REWARD = 0.02, -- if the first bidder loses, the game gives them 2% of the listed price
+	OWNER_ANSWER_SECONDS = 24 * 60 * 60, -- an owner asked for a 2% share has a day to answer, then it's KTs
 
 	-- Every new player gets this many starter KTs. Starter KTs can only be spent on land.
 	STARTER_KTS = 20000,

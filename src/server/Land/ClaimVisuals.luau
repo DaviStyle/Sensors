@@ -7,7 +7,8 @@
 	Orange = marked, bidding is open.  Blue = owned.
 	Each claim is a Model in Workspace.City.Land.Claims with attributes:
 		ClaimId, MinX, MinZ, MaxX, MaxZ, Status, ListPrice, TopBid, TopBidderId, TopBidderName,
-		MinNextBid, EndsAt, OwnerUserId, OwnerName
+		MinNextBid, EndsAt, OwnerUserId, OwnerName, Shares,
+		and for the 2% reward: RewardUserId, RewardName, RewardAmount, RewardPercent, RewardStatus
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,8 +39,20 @@ local function makePart(name: string, size: Vector3, position: Vector3, color: C
 	return part
 end
 
+local function sharesText(claim: any): string
+	local parts = {}
+	for _, share in claim.shares or {} do
+		table.insert(parts, `{share.name} {share.percent}%`)
+	end
+	return table.concat(parts, ", ")
+end
+
 local function labelText(claim: any): string
 	if claim.status == "Owned" then
+		local shares = sharesText(claim)
+		if shares ~= "" then
+			return `OWNED by {claim.ownerName}\nShare: {shares}`
+		end
 		return `OWNED by {claim.ownerName}`
 	end
 	local left = claim.endsAt - os.time()
@@ -81,7 +94,8 @@ local function buildClaim(claim: any): Model
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Label"
 	billboard.Size = UDim2.fromOffset(260, 56)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
+	-- Owned land can have buildings on it, so its label floats higher to stay readable.
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, if claim.status == "Owned" then 24 else 8, 0)
 	billboard.MaxDistance = 250
 	billboard.Parent = fill
 
@@ -113,6 +127,14 @@ local function buildClaim(claim: any): Model
 	model:SetAttribute("EndsAt", claim.endsAt)
 	model:SetAttribute("OwnerUserId", claim.ownerUserId or 0)
 	model:SetAttribute("OwnerName", claim.ownerName or "")
+	model:SetAttribute("Shares", sharesText(claim))
+	if claim.reward then
+		model:SetAttribute("RewardUserId", claim.reward.userId)
+		model:SetAttribute("RewardName", claim.reward.name)
+		model:SetAttribute("RewardAmount", claim.reward.amount)
+		model:SetAttribute("RewardPercent", claim.reward.percent)
+		model:SetAttribute("RewardStatus", claim.reward.status)
+	end
 	return model
 end
 
