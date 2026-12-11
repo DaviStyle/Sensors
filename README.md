@@ -83,6 +83,15 @@ You can sell part of your land to another player. In **Who can come in**, type a
 - The buyer can open their spot to everyone (handy for a shop) or keep it private, in their own **Who can come in** panel.
 - You can cancel a spot until someone buys it. You can't build on a spot you're selling or have sold.
 
+### Offering to buy someone's land
+
+Stand on (or next to) land someone else owns and press **Offer to buy this land**. Type your price and press **Send offer**.
+
+- Your KTs are held while the offer is open, so the owner can accept even when you're offline. You get them back if the owner says no, or if you press **Take back** in your **Who can come in** panel. A new offer replaces your old one.
+- The owner sees offers in their **Who can come in** panel, highest first, with **Accept** (press it twice to be sure) and **No**.
+- The deal is only between the two of you: the owner gets the full price and the game takes nothing.
+- When an offer is accepted, the land and everything the owner built on it go to the buyer. Spots already sold stay with their owners, spots still for sale are taken down, the guest list and passes are cleared, the land goes back to Open, and everyone else's offers are paid back.
+
 ### Where the code is
 
 | File | What it does |

@@ -7,11 +7,13 @@
 		pick Open, Visit only or Private for each piece of land you own,
 		see and remove your guest list and building passes,
 		mark spots of your land to sell (type a price, press Mark a spot, drag over empty ground),
-		and open or close spots you bought on other people's land.
+		open or close spots you bought on other people's land,
+		accept or refuse offers to buy your land, and take back your own offers.
 	- Private land and other people's spots you can't go into get a see-through red wall.
 	- "Ask to enter" shows up next to private land, and after you're stopped at a building on
 	  Visit only land ("Ask to go into the Small house").
 	- Owners get a pop-up when someone asks: Just this visit, Always, or Refuse.
+	- "Offer to buy this land" shows when you stand on (or next to) someone else's land.
 	- Short notices from the server show at the top of the screen.
 	The server (LandAccess) makes the real decisions; this only shows them.
 ]]
@@ -68,6 +70,13 @@ local ask: { claimId: string, buildingKey: string? }? = nil
 local blocked: { claimId: string, buildingKey: string, buildingName: string, ownerName: string, at: number }? = nil
 local visitLand: { [string]: boolean } = {} -- land you have a pass to for this visit
 local requests: { any } = {}
+local offers: { received: { any }, made: { any } } = { received = {}, made = {} } -- from GetLandOffers
+local confirmAccept: string? = nil -- the offer whose Accept was pressed once ("Sure?")
+local offerButton: TextButton
+local offerFrame: Frame
+local offerText: TextLabel
+local offerBox: TextBox
+local offerClaimId: string? = nil -- land the offer button is for
 local noticeToken = 0
 
 local function addCorner(parent: Instance, radius: number)
@@ -292,6 +301,29 @@ local function refreshAskButton()
 	askButton.Visible = ask ~= nil
 end
 
+-- "Offer to buy this land" while you're on (or right next to) land someone else owns.
+local function refreshOfferButton()
+	offerClaimId = nil
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and not ask then
+		local position = root.Position
+		for _, claim in claimsFolder:GetChildren() do
+			if claim:GetAttribute("Status") == "Owned" and claim:GetAttribute("OwnerUserId") ~= player.UserId then
+				local minX, maxX, minZ, maxZ = boxOf(rectOf(claim))
+				local dx = math.max(minX - position.X, 0, position.X - maxX)
+				local dz = math.max(minZ - position.Z, 0, position.Z - maxZ)
+				if math.sqrt(dx * dx + dz * dz) < 6 then
+					offerClaimId = claim:GetAttribute("ClaimId")
+					offerButton.Text = `Offer to buy {claim:GetAttribute("OwnerName")}'s land`
+					break
+				end
+			end
+		end
+	end
+	offerButton.Visible = offerClaimId ~= nil and not offerFrame.Visible
+end
+
 local function call(remoteName: string, ...: any): boolean
 	setStatus("Saving...")
 	local ok, message = remotes:WaitForChild(remoteName):InvokeServer(...)
@@ -426,6 +458,57 @@ local function showLand(claim: Instance)
 		end
 	end
 
+	-- Offers to buy this land
+	local landOffers = {}
+	for _, offer in offers.received do
+		if offer.claimId == claimId then
+			table.insert(landOffers, offer)
+		end
+	end
+	if #landOffers > 0 then
+		makeLabel("Offers to buy this land", content, nextOrder(), true)
+		makeLabel(
+			"If you accept, the land and what you built on it go to them, and you get all the KTs.",
+			content,
+			nextOrder()
+		).TextColor3 =
+			DIM
+		for _, offer in landOffers do
+			local id = `{claimId}/{offer.userId}`
+			local row = makeRow(content, nextOrder(), 30)
+			local label = makeLabel(`{offer.name} · {LandGrid.formatKTs(offer.amount)}`, row, 0)
+			label.AutomaticSize = Enum.AutomaticSize.None
+			label.Size = UDim2.new(1, -130, 1, 0)
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.TextWrapped = false
+			local sure = confirmAccept == id
+			local accept = makeButton("Accept", if sure then "Sure?" else "Accept", row, ON)
+			accept.AnchorPoint = Vector2.new(1, 0)
+			accept.Position = UDim2.new(1, -56, 0, 0)
+			accept.Size = UDim2.new(0, 70, 1, 0)
+			local no = makeButton("No", "No", row, RED)
+			no.AnchorPoint = Vector2.new(1, 0)
+			no.Position = UDim2.fromScale(1, 0)
+			no.Size = UDim2.new(0, 50, 1, 0)
+			accept.Activated:Connect(function()
+				if confirmAccept ~= id then
+					confirmAccept = id
+					setStatus(`Press Sure? to sell this land to {offer.name}.`)
+					LandAccessUI.refresh()
+					return
+				end
+				confirmAccept = nil
+				call("AnswerLandOffer", claimId, offer.userId, true)
+				LandAccessUI.loadOffers()
+			end)
+			no.Activated:Connect(function()
+				confirmAccept = nil
+				call("AnswerLandOffer", claimId, offer.userId, false)
+				LandAccessUI.loadOffers()
+			end)
+		end
+	end
+
 	-- Spots to sell
 	makeLabel("Sell a spot of this land", content, nextOrder(), true)
 	local sellRow = makeRow(content, nextOrder(), 32)
@@ -506,6 +589,22 @@ local function showMySpots()
 	end
 end
 
+local function showMyOffers()
+	if #offers.made == 0 then
+		return
+	end
+	makeLabel("Your offers", content, nextOrder(), true)
+	makeLabel("Your KTs are held until the owner answers.", content, nextOrder()).TextColor3 = DIM
+	for _, offer in offers.made do
+		makeItem(content, nextOrder(), `{offer.land} · {LandGrid.formatKTs(offer.amount)}`, "Take back", RED).Activated:Connect(
+			function()
+				call("WithdrawLandOffer", offer.claimId)
+				LandAccessUI.loadOffers()
+			end
+		)
+	end
+end
+
 function LandAccessUI.refresh()
 	if not isOpen then
 		return
@@ -527,8 +626,22 @@ function LandAccessUI.refresh()
 		showLand(claim)
 	end
 	showMySpots()
+	showMyOffers()
 	task.defer(function()
 		panel.CanvasPosition = scroll
+	end)
+end
+
+function LandAccessUI.loadOffers()
+	task.spawn(function()
+		local ok, result = pcall(function()
+			return remotes:WaitForChild("GetLandOffers"):InvokeServer()
+		end)
+		if ok and type(result) == "table" then
+			offers = { received = result.received or {}, made = result.made or {} }
+			accessButton.Visible = #myClaims() > 0 or #mySpots() > 0 or #offers.made > 0
+			LandAccessUI.refresh()
+		end
 	end)
 end
 
@@ -543,8 +656,12 @@ local function setOpen(open: boolean)
 	markingSpot = false
 	dragStart = nil
 	spotPreview.Parent = nil
+	confirmAccept = nil
 	setStatus("")
 	LandAccessUI.refresh()
+	if open then
+		LandAccessUI.loadOffers()
+	end
 end
 
 -- Marking a spot: drag over the ground -----------------------------------------------------------
@@ -781,6 +898,90 @@ local function buildGui()
 		end)
 	end
 
+	offerButton = makeButton("OfferButton", "Offer to buy this land", gui, Color3.fromRGB(200, 150, 40))
+	offerButton.AnchorPoint = Vector2.new(0.5, 1)
+	offerButton.Position = UDim2.new(0.5, 0, 1, -84) -- same place as Ask; only one shows at a time
+	offerButton.Size = UDim2.fromOffset(300, 42)
+	offerButton.Visible = false
+
+	offerFrame = Instance.new("Frame")
+	offerFrame.Name = "LandOffer"
+	offerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	offerFrame.Position = UDim2.fromScale(0.5, 0.42)
+	offerFrame.Size = UDim2.fromOffset(400, 190)
+	offerFrame.BackgroundColor3 = PANEL
+	offerFrame.Visible = false
+	offerFrame.Parent = gui
+	addCorner(offerFrame, 14)
+	local offerTitle = makeLabel("Offer to buy this land", offerFrame, 0, true)
+	offerTitle.Name = "Title"
+	offerTitle.AutomaticSize = Enum.AutomaticSize.None
+	offerTitle.Position = UDim2.fromOffset(16, 12)
+	offerTitle.Size = UDim2.new(1, -32, 0, 26)
+	offerTitle.TextSize = 19
+	offerText = makeLabel("", offerFrame, 0)
+	offerText.AutomaticSize = Enum.AutomaticSize.None
+	offerText.Position = UDim2.fromOffset(16, 42)
+	offerText.Size = UDim2.new(1, -32, 0, 54)
+	offerBox = Instance.new("TextBox")
+	offerBox.Name = "Amount"
+	offerBox.Position = UDim2.fromOffset(16, 100)
+	offerBox.Size = UDim2.new(1, -32, 0, 30)
+	offerBox.BackgroundColor3 = Color3.fromRGB(55, 60, 72)
+	offerBox.Font = Enum.Font.GothamBold
+	offerBox.TextSize = 16
+	offerBox.TextColor3 = Color3.new(1, 1, 1)
+	offerBox.PlaceholderText = "Your price in KTs"
+	offerBox.ClearTextOnFocus = false
+	offerBox.Text = ""
+	offerBox.Parent = offerFrame
+	addCorner(offerBox, 6)
+	local send = makeButton("Send", "Send offer", offerFrame, ON)
+	send.Position = UDim2.new(0, 16, 1, -50)
+	send.Size = UDim2.new(0.5, -20, 0, 38)
+	local close = makeButton("Close", "Close", offerFrame, OFF)
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -16, 1, -50)
+	close.Size = UDim2.new(0.5, -20, 0, 38)
+	close.Activated:Connect(function()
+		offerFrame.Visible = false
+	end)
+	send.Activated:Connect(function()
+		local amount = tonumber(offerBox.Text)
+		local claimId = offerClaimId
+		if not amount or amount < 1 or amount ~= math.floor(amount) then
+			showNotice("Type a price in whole KTs.")
+			return
+		end
+		if claimId then
+			local ok, message = remotes:WaitForChild("MakeLandOffer"):InvokeServer(claimId, amount)
+			showNotice(message)
+			if ok then
+				offerFrame.Visible = false
+				LandAccessUI.loadOffers()
+			end
+		end
+	end)
+	offerButton.Activated:Connect(function()
+		local claimId = offerClaimId
+		local claim = claimId and claimsFolder:FindFirstChild(claimId)
+		if not claim then
+			return
+		end
+		local mine = nil
+		for _, offer in offers.made do
+			if offer.claimId == claimId then
+				mine = offer
+			end
+		end
+		offerTitle.Text = `Offer to buy {claim:GetAttribute("OwnerName")}'s land`
+		offerText.Text = if mine
+			then `Your offer now: {LandGrid.formatKTs(mine.amount)}. A new offer replaces it.`
+			else "Name your price. Your KTs are held until they answer, and come back if they say no."
+		offerBox.Text = ""
+		offerFrame.Visible = true
+	end)
+
 	spotPreview = Instance.new("Part")
 	spotPreview.Name = "SpotPreview"
 	spotPreview.Anchored = true
@@ -813,7 +1014,7 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 	end)
 
 	local function refresh()
-		local shows = #myClaims() > 0 or #mySpots() > 0
+		local shows = #myClaims() > 0 or #mySpots() > 0 or #offers.made > 0
 		accessButton.Visible = shows
 		if not shows then
 			LandAccessUI.close()
@@ -826,6 +1027,7 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 	claimsFolder.ChildAdded:Connect(refresh)
 	claimsFolder.ChildRemoved:Connect(refresh)
 	refresh()
+	LandAccessUI.loadOffers()
 
 	local event = remotes:WaitForChild("LandAccessEvent") :: RemoteEvent
 	event.OnClientEvent:Connect(function(kind: string, data: any)
@@ -849,6 +1051,8 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 				refreshWalls()
 			end
 			refreshAskButton()
+		elseif kind == "Offers" then
+			LandAccessUI.loadOffers()
 		elseif kind == "Blocked" then
 			blocked = {
 				claimId = data.claimId,
@@ -865,6 +1069,7 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 		while true do
 			task.wait(0.5)
 			refreshAskButton()
+			refreshOfferButton()
 		end
 	end)
 end

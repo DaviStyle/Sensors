@@ -552,6 +552,22 @@ function BuildService.ownedClaimFor(userId: number, rect: LandClaims.Rect): any
 end
 
 -- Every scratch piece on `claimId` that reaches into `box` (studs).
+-- Land changed hands: everything the old owner built on it now belongs to the new owner.
+-- (Things built in spots belong to the spot owners, so they stay theirs.)
+function BuildService.handOver(claimId: string, fromUserId: number, toUserId: number): boolean
+	local ok = save(function(doc)
+		for _, list in { doc.items, doc.pieces } do
+			for _, thing in list do
+				if thing.claimId == claimId and thing.ownerUserId == fromUserId then
+					thing.ownerUserId = toUserId
+				end
+			end
+		end
+		return nil
+	end)
+	return ok
+end
+
 function BuildService.piecesInBox(claimId: string, box: Box): { any }
 	local list = {}
 	for _, piece in saved.pieces do

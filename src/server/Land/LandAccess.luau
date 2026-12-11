@@ -28,6 +28,7 @@ local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local BuildService = require(script.Parent.Parent.Building.BuildService)
 local WalletService = require(script.Parent.Parent.Economy.WalletService)
+local LandOffers = require(script.Parent.LandOffers)
 local LandService = require(script.Parent.LandService)
 
 local LandAccess = {}
@@ -758,6 +759,7 @@ function LandAccess.start()
 	makeRemote("SellSpot").OnServerInvoke = guarded(sellSpot)
 	makeRemote("CancelSpot").OnServerInvoke = guarded(cancelSpot)
 	makeRemote("SetSpotAccess").OnServerInvoke = guarded(setSpotAccess)
+	LandOffers.start(guarded)
 
 	-- Passes for this visit end when the guest leaves the game.
 	Players.PlayerRemoving:Connect(function(player)

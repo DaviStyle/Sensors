@@ -153,6 +153,17 @@ function WalletService.addPlot(userId: number)
 	end
 end
 
+function WalletService.removePlot(userId: number)
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		current.plotsOwned = math.max(current.plotsOwned - 1, 0)
+		return current
+	end)
+	if ok and wallet then
+		changed(userId, wallet)
+	end
+end
+
 function WalletService.start()
 	Players.PlayerAdded:Connect(load)
 	for _, player in Players:GetPlayers() do
