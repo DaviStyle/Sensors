@@ -29,7 +29,10 @@ export type Wallet = {
 	kts: number,
 	starterKts: number,
 	plotsOwned: number,
+	receipts: { string }?, -- the last Robux purchases already paid out, so none is paid twice
 }
+
+local MAX_RECEIPTS = 100
 
 -- How a land payment was split between the two pots, so a refund can go back the same way.
 export type Spend = {
@@ -162,6 +165,39 @@ function WalletService.removePlot(userId: number)
 	if ok and wallet then
 		changed(userId, wallet)
 	end
+end
+
+--[[
+	Pay out a Robux purchase of `kts` KTs, once. Roblox can send the same purchase more than once,
+	so the purchase id is saved in the wallet in the same save as the KTs.
+	Returns "granted", "already" (paid before), or "failed" (try again later).
+]]
+function WalletService.grantPurchase(userId: number, purchaseId: string, kts: number): string
+	local result = "failed"
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		local receipts = current.receipts or {}
+		if table.find(receipts, purchaseId) then
+			result = "already"
+			return nil
+		end
+		table.insert(receipts, purchaseId)
+		while #receipts > MAX_RECEIPTS do
+			table.remove(receipts, 1)
+		end
+		current.receipts = receipts
+		current.kts += kts
+		result = "granted"
+		return current
+	end)
+	if not ok then
+		return "failed"
+	end
+	if result == "granted" and wallet then
+		print(`[Wallet] {userId} bought {kts} KTs (purchase {purchaseId})`)
+		changed(userId, wallet)
+	end
+	return result
 end
 
 function WalletService.start()

@@ -7,13 +7,28 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.13.0"
+Config.VERSION = "0.14.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
 	NAME = "KAITs",
 	SHORT = "KTs",
-	ROBUX_PER_KT = 2, -- for selling KTs with Robux later
+}
+
+--[[
+	KT packs players can buy with Robux (Roblox developer products). Each pack needs a developer
+	product with exactly this name in the Creator Dashboard (Monetization > Developer Products);
+	the game finds them by name, so no ids need copying here. The Robux price shown in the game
+	is whatever the product costs on Roblox; `robux` here is only the suggested price.
+	Bought KTs are normal KTs: they can be spent on anything.
+]]
+Config.KTShop = {
+	PACKS = {
+		{ name = "1,000 KTs", kts = 1000, robux = 25 },
+		{ name = "5,000 KTs", kts = 5000, robux = 100 },
+		{ name = "12,000 KTs", kts = 12000, robux = 200 },
+		{ name = "30,000 KTs", kts = 30000, robux = 450 },
+	},
 }
 
 -- Vehicles players can take out from the menu (free for now). Speeds are studs per second; turn is

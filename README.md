@@ -40,6 +40,12 @@ The world is built by code, not by hand. Players spawn in a plaza in the middle 
 
 One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
+## Buying KTs with Robux
+
+Open the menu and press **Get KTs** to buy a pack of KTs with Robux. Roblox takes the payment and the game adds the KTs to your wallet; a purchase is never paid out twice. Bought KTs are normal KTs, so they can be spent on anything.
+
+The packs are listed in `Config.KTShop.PACKS`. Each one needs a **developer product with exactly the same name** (for example `5,000 KTs`) in the Creator Dashboard under the game's Monetization > Developer Products. The game finds them by name when a server starts, and the price players see is the one set there. A pack with no matching product simply isn't shown.
+
 ## Vehicles
 
 Open the menu and press **Vehicles** to take out a **car** or a **bike** in the colour you like. It appears next to you. Walk up to it and press **E** to drive (W A S D or the arrow keys), and **Space** to get out. Only you can drive your vehicle, but a friend can press E on your car to ride in the passenger seat. You can have one vehicle out at a time; taking out another puts the old one away. Vehicles are free for now and go away when you leave. The speeds live in `Config.Vehicles`.
