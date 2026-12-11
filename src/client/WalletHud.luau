@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
+local Hud = require(script.Parent.Hud)
+
 local WalletHud = {}
 
 function WalletHud.start()
@@ -18,6 +20,7 @@ function WalletHud.start()
 	gui.Name = "WalletHud"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(1, 0)

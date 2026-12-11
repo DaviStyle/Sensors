@@ -107,7 +107,7 @@ local function makeOffer(player: Player, claimId: any, amount: any): (boolean, s
 	tell(
 		result.ownerUserId,
 		"Notice",
-		`{player.DisplayName} offered {LandGrid.formatKTs(amount)} for your land! Answer in Who can come in.`
+		`{player.DisplayName} offered {LandGrid.formatKTs(amount)} for your land! Answer in My land.`
 	)
 	tell(result.ownerUserId, "Offers")
 	return true, `Offer sent: {LandGrid.formatKTs(amount)}. Your KTs are held until {result.ownerName} answers.`

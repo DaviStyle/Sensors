@@ -29,18 +29,22 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 ## The city
 
-The city is built by code, not by hand, so it can grow block by block:
+The city is built by code, not by hand, so it can grow block by block. The world is a grid of city blocks with streets between them (7 × 9 blocks for now, about 2,100 × 1,800 studs). Players spawn in the plaza in the middle block. **Every other block is land for sale.** Only the streets, the sidewalks and the plaza can't be bought.
 
-- `src/shared/CityLayout.luau` holds the measurements: street width, how big the land is, where the spawn plaza is. Change a number, press Play, and the city is rebuilt to match.
+- `src/shared/CityLayout.luau` holds the measurements: street width, how big each block is, how many blocks the world has. Change a number (for example `BLOCKS`), press Play, and the city is rebuilt to match.
 - `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and the land inside `Workspace.City` every time the server starts.
 
 > **Note:** everything inside `Workspace.City` is deleted and rebuilt when the game starts. Put anything you build by hand in a different folder.
+
+## The screen
+
+All the tools share one toolbar along the bottom of the screen: **Pick land**, **Build** (once you own land), **Businesses** and **My land**. Only one tool is open at a time, and its panel always opens on the right, between the wallet and the toolbar, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
 ## Land and KTs
 
 The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.
 
-Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares, and players choose a rectangle of any size they like (between 30 × 30 and 100 × 100 studs for now).
+Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares, and players choose a rectangle of any size they like inside a block (between 30 × 30 and 100 × 100 studs for now). When **Pick land** is open, the price map shows on the blocks near you and follows you as you walk, so you can buy land anywhere in the world.
 
 - Every square has its own price in KTs. Squares along a street cost more, corners a bit more again, and squares near the spawn plaza cost more the closer they are.
 - The price of an area is all of its squares added up, so bigger and better-placed land costs more.
@@ -58,7 +62,7 @@ When you test in Studio, bidding lasts 2 minutes instead of 5 hours, the owner h
 
 ### Who can come onto your land
 
-Once you own land, press **Who can come in** to choose one of three levels for each piece of land you own:
+Once you own land, press **My land** to choose one of three levels for each piece of land you own:
 
 - **Open** (the default): anyone can walk in and use everything.
 - **Visit only:** anyone can walk around, but only you and your guests can go into buildings, climb onto them or use things there.
@@ -76,19 +80,19 @@ The same panel shows your guest list (you can also add someone by typing their R
 
 ### Selling a spot of your land
 
-You can sell part of your land to another player. In **Who can come in**, type a price, press **Mark a spot** and drag over an empty area of your land. A yellow outline and a "SPOT FOR SALE" sign appear. A buyer walks onto the sign and presses **Buy**.
+You can sell part of your land to another player. In **My land**, type a price, press **Mark a spot** and drag over an empty area of your land. A yellow outline and a "SPOT FOR SALE" sign appear. A buyer walks onto the sign and presses **Buy**.
 
 - The sale is between the two of you: you set the price and get all of it. The game takes nothing.
 - The buyer owns the spot for good. Only they can go into it (not even you), and they can build there or run a business there.
-- The buyer can open their spot to everyone (handy for a shop) or keep it private, in their own **Who can come in** panel.
+- The buyer can open their spot to everyone (handy for a shop) or keep it private, in their own **My land** panel.
 - You can cancel a spot until someone buys it. You can't build on a spot you're selling or have sold.
 
 ### Offering to buy someone's land
 
 Stand on (or next to) land someone else owns and press **Offer to buy this land**. Type your price and press **Send offer**.
 
-- Your KTs are held while the offer is open, so the owner can accept even when you're offline. You get them back if the owner says no, or if you press **Take back** in your **Who can come in** panel. A new offer replaces your old one.
-- The owner sees offers in their **Who can come in** panel, highest first, with **Accept** (press it twice to be sure) and **No**.
+- Your KTs are held while the offer is open, so the owner can accept even when you're offline. You get them back if the owner says no, or if you press **Take back** in your **My land** panel. A new offer replaces your old one.
+- The owner sees offers in their **My land** panel, highest first, with **Accept** (press it twice to be sure) and **No**.
 - The deal is only between the two of you: the owner gets the full price and the game takes nothing.
 - When an offer is accepted, the land and everything the owner built on it go to the buyer. Spots already sold stay with their owners, spots still for sale are taken down, the guest list and passes are cleared, the land goes back to Open, and everyone else's offers are paid back.
 
@@ -102,12 +106,13 @@ Stand on (or next to) land someone else owns and press **Offer to buy this land*
 | `src/server/Land/ClaimVisuals.luau` | Draws claims on the ground with their labels |
 | `src/shared/LandAccessRules.luau` | The Open / Visit only / Private rules |
 | `src/server/Land/LandAccess.luau` | Keeps people out of land they aren't allowed on, and handles asking to enter |
-| `src/client/LandAccessUI.luau` | The **Who can come in** panel, private walls and the ask/allow pop-ups |
+| `src/client/LandAccessUI.luau` | The **My land** panel, private walls and the ask/allow pop-ups |
 | `src/server/Economy/WalletService.luau` | Each player's saved KTs |
 | `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
 | `src/client/LandPicker.luau` | The **Pick land** panel |
 | `src/client/RewardPrompt.luau` | The 2% reward pop-up |
 | `src/client/WalletHud.luau` | The KTs display in the corner |
+| `src/client/Hud.luau` | The shared toolbar, where panels open, and shrinking the screen to fit |
 
 All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
 

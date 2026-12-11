@@ -19,6 +19,8 @@ local UserInputService = game:GetService("UserInputService")
 local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
+local Hud = require(script.Parent.Hud)
+
 local LandPicker = {}
 
 local player = Players.LocalPlayer
@@ -80,6 +82,7 @@ local function buildGui()
 	gui.Name = "LandPickerGui"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
 	pickButton = Instance.new("TextButton")
 	pickButton.Name = "PickLandButton"
@@ -93,17 +96,11 @@ local function buildGui()
 	pickButton.Text = "Pick land"
 	pickButton.Parent = gui
 	addCorner(pickButton, 12)
-	local buttonPadding = Instance.new("UIPadding")
-	buttonPadding.PaddingTop = UDim.new(0, 10)
-	buttonPadding.PaddingBottom = UDim.new(0, 10)
-	buttonPadding.Parent = pickButton
+	Hud.toolbarButton(pickButton, 1)
 
 	panel = Instance.new("Frame")
 	panel.Name = "InfoPanel"
-	-- Off to the left, so it doesn't cover the land you're dragging across
-	panel.AnchorPoint = Vector2.new(0, 0.5)
-	panel.Position = UDim2.new(0, 16, 0.5, 0)
-	panel.Size = UDim2.fromOffset(340, 262)
+	Hud.placePanel(panel, 320)
 	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 34)
 	panel.BackgroundTransparency = 0.15
 	panel.Visible = false
@@ -231,13 +228,23 @@ local function findClaimModel(claimId: string): Instance?
 	return claimsFolder:FindFirstChild(`Claim_{claimId}`)
 end
 
--- Coloured squares laid over the free land, only on this player's screen.
-local function buildPriceMap(): Folder
+-- Coloured squares laid over the free land, only on this player's screen. The world is big, so
+-- only the blocks near you get squares; they follow you as you walk.
+local PRICE_MAP_REACH = 220 -- studs from you to a block's edge for its squares to show
+local blockSquares: { [string]: { folder: Folder, land: LandGrid.Selection } } = {}
+
+local function squaresFor(block: { blockX: number, blockZ: number, land: LandGrid.Selection }): Folder
+	local key = `{block.blockX}_{block.blockZ}`
+	local existing = blockSquares[key]
+	if existing then
+		return existing.folder
+	end
 	local folder = Instance.new("Folder")
-	folder.Name = "LandPriceMap"
+	folder.Name = `Block_{key}`
 	local cell = LandGrid.CELL_SIZE
-	for cellX = 1, LandGrid.CELLS_X do
-		for cellZ = 1, LandGrid.CELLS_Z do
+	local rect = block.land
+	for cellX = rect.minX, rect.maxX do
+		for cellZ = rect.minZ, rect.maxZ do
 			local part = makeOverlayPart("Square")
 			part.Size = Vector3.new(cell - 0.6, 0.1, cell - 0.6)
 			part.Position = LandGrid.cellCenter(cellX, cellZ) + Vector3.new(0, 0.08, 0)
@@ -247,18 +254,66 @@ local function buildPriceMap(): Folder
 			priceMapSquares[`{cellX},{cellZ}`] = part
 		end
 	end
+	blockSquares[key] = { folder = folder, land = rect }
 	return folder
 end
 
 -- Hide price squares on land that's already claimed, so the claim colours show.
+local function refreshBlock(land: LandGrid.Selection)
+	for cellX = land.minX, land.maxX do
+		for cellZ = land.minZ, land.maxZ do
+			local square = priceMapSquares[`{cellX},{cellZ}`]
+			if square then
+				square.Transparency = if claimModelAt(cellX, cellZ) then 1 else 0.45
+			end
+		end
+	end
+end
+
+local function nearBlocks(): { any }
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local position = if root then root.Position else workspace.CurrentCamera.Focus.Position
+	local list = {}
+	for _, block in LandGrid.landBlocks() do
+		local center, size = LandGrid.selectionBounds(block.land)
+		local dx = math.max(math.abs(position.X - center.X) - size.X / 2, 0)
+		local dz = math.max(math.abs(position.Z - center.Z) - size.Y / 2, 0)
+		if math.sqrt(dx * dx + dz * dz) < PRICE_MAP_REACH then
+			table.insert(list, block)
+		end
+	end
+	return list
+end
+
+-- Show squares on the blocks near you and hide the rest.
+local function updatePriceMap()
+	if not priceMap then
+		return
+	end
+	local wanted = {}
+	for _, block in nearBlocks() do
+		local folder = squaresFor(block)
+		wanted[folder] = true
+		if folder.Parent ~= priceMap then
+			folder.Parent = priceMap
+			refreshBlock(block.land)
+		end
+	end
+	for _, entry in blockSquares do
+		if not wanted[entry.folder] then
+			entry.folder.Parent = nil
+		end
+	end
+end
+
 local function refreshPriceMap()
 	if not priceMap then
 		return
 	end
-	for cellX = 1, LandGrid.CELLS_X do
-		for cellZ = 1, LandGrid.CELLS_Z do
-			local square = priceMapSquares[`{cellX},{cellZ}`]
-			square.Transparency = if claimModelAt(cellX, cellZ) then 1 else 0.45
+	for _, entry in blockSquares do
+		if entry.folder.Parent then
+			refreshBlock(entry.land)
 		end
 	end
 end
@@ -300,7 +355,7 @@ local function showHint()
 	selectedClaimId = nil
 	selectionPart.Parent = nil
 	bidBox.Visible = false
-	sizeLabel.Text = "Click and drag across the free land"
+	sizeLabel.Text = "Click and drag across any free grass"
 	priceLabel.Text = ""
 	setStatus("to choose an area of any size. Click orange land to bid on it.", PLAIN_TEXT)
 	setAction(nil, false)
@@ -410,9 +465,13 @@ local function setOpen(open: boolean)
 	pickButton.BackgroundColor3 = if open then ACTION_OFF else ACTION_ON
 
 	if open then
-		priceMap = priceMap or buildPriceMap();
+		if not priceMap then
+			local folder = Instance.new("Folder")
+			folder.Name = "LandPriceMap"
+			priceMap = folder
+		end
 		(priceMap :: Folder).Parent = workspace.CurrentCamera
-		refreshPriceMap()
+		updatePriceMap()
 		showHint()
 	else
 		if priceMap then
@@ -498,6 +557,12 @@ function LandPicker.start(options: { onOpen: (() -> ())? }?)
 		if not cellX or not cellZ then
 			return
 		end
+		if not LandGrid.isLand(cellX, cellZ) and not claimModelAt(cellX, cellZ) then
+			sizeLabel.Text = "That's a street or the plaza"
+			priceLabel.Text = ""
+			setStatus("Streets, sidewalks and the plaza can't be bought. Drag across the grass.", BAD_TEXT)
+			return
+		end
 		local claim = claimModelAt(cellX, cellZ)
 		if claim then
 			showClaim(claim:GetAttribute("ClaimId"), true)
@@ -529,10 +594,13 @@ function LandPicker.start(options: { onOpen: (() -> ())? }?)
 		end
 	end)
 
-	-- Keep the countdown in the panel ticking.
+	-- Keep the countdown in the panel ticking, and the price map following you.
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			if isOpen then
+				updatePriceMap()
+			end
 			if isOpen and selectedClaimId and not isBusy then
 				showClaim(selectedClaimId, false)
 			end

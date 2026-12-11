@@ -26,6 +26,8 @@ local BuildCatalog = require(ReplicatedStorage.Shared.BuildCatalog)
 local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
+local Hud = require(script.Parent.Hud)
+
 local BuildTool = {}
 
 local player = Players.LocalPlayer
@@ -720,25 +722,17 @@ local function buildGui()
 	gui.Name = "BuildToolGui"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
 	buildButton = textButton("BuildButton", "Build", gui)
-	buildButton.AnchorPoint = Vector2.new(0.5, 1)
-	buildButton.Position = UDim2.new(0.5, 220, 1, -24)
-	buildButton.Size = UDim2.fromOffset(200, 50)
 	buildButton.BackgroundColor3 = ON
 	buildButton.Visible = false
-	(buildButton:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0, 12)
-	local buttonPadding = buildButton:FindFirstChildOfClass("UIPadding") :: UIPadding
-	buttonPadding.PaddingTop = UDim.new(0, 10)
-	buttonPadding.PaddingBottom = UDim.new(0, 10)
+	Hud.toolbarButton(buildButton, 2)
 
-	-- Bottom right, clear of the chat window (top left) and the wallet (top right). It scrolls
+	-- On the right, clear of the chat window (top left) and the wallet (top right). It scrolls
 	-- when the screen is short.
 	panel = Instance.new("ScrollingFrame")
 	panel.Name = "BuildPanel"
-	panel.AnchorPoint = Vector2.new(1, 1)
-	panel.Position = UDim2.new(1, -16, 1, -90)
-	panel.Size = UDim2.new(0, 262, 1, -190)
 	panel.CanvasSize = UDim2.new()
 	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	panel.ScrollBarThickness = 5
@@ -749,9 +743,7 @@ local function buildGui()
 	panel.Visible = false
 	panel.Parent = gui
 	addCorner(panel, 12)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(262, 452)
-	limit.Parent = panel
+	Hud.placePanel(panel, 262)
 
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 10)

@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.10.0"
+Config.VERSION = "0.11.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -34,7 +34,7 @@ Config.Land = {
 	STREET_FRONT_BONUS = 1.3, -- squares along a street
 	CORNER_BONUS = 1.2, -- extra on top, for squares on a corner (two streets)
 	PLAZA_BONUS_MAX = 0.6, -- up to +60% for squares closest to the spawn plaza...
-	PLAZA_BONUS_RADIUS = 160, -- ...fading to nothing this many studs away
+	PLAZA_BONUS_RADIUS = 500, -- ...fading to nothing this many studs away
 
 	-- Smallest and largest area one player can pick at once, in squares per side
 	MIN_SQUARES_PER_SIDE = 3, -- 30 x 30 studs

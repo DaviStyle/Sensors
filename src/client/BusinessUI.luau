@@ -17,6 +17,8 @@ local RunService = game:GetService("RunService")
 local BusinessRules = require(ReplicatedStorage.Shared.BusinessRules)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
+local Hud = require(script.Parent.Hud)
+
 local BusinessUI = {}
 
 local player = Players.LocalPlayer
@@ -372,7 +374,7 @@ local function setOpen(open: boolean)
 	end
 	isOpen = open
 	panel.Visible = open
-	openButton.Text = if open then "Close" else "Businesses"
+	openButton.Text = if open then "Done" else "Businesses"
 	setStatus("")
 	BusinessUI.refresh()
 end
@@ -387,20 +389,15 @@ local function buildGui()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Businesses"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 3 -- under the land access panel, which can reach up past the Businesses button
+	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
 	openButton = makeButton("OpenButton", "Businesses", gui, Color3.fromRGB(200, 140, 40))
-	openButton.AnchorPoint = Vector2.new(1, 0)
-	openButton.Position = UDim2.new(1, -16, 0, 140)
-	openButton.Size = UDim2.fromOffset(180, 40)
+	Hud.toolbarButton(openButton, 3)
 
-	-- Bottom left, clear of the chat window at the top left
 	panel = Instance.new("ScrollingFrame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0, 1)
-	panel.Position = UDim2.new(0, 16, 1, -90)
-	panel.Size = UDim2.new(0, 310, 1, -210)
 	panel.BackgroundColor3 = PANEL
 	panel.BackgroundTransparency = 0.05
 	panel.BorderSizePixel = 0
@@ -412,9 +409,7 @@ local function buildGui()
 	addCorner(panel, 12)
 	addPadding(panel, 10)
 	addList(panel, 6)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(310, 440)
-	sizeLimit.Parent = panel
+	Hud.placePanel(panel, 310)
 
 	local title = makeLabel("Businesses", panel, 1, true)
 	title.TextSize = 20

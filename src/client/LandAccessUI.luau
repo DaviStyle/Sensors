@@ -3,7 +3,7 @@
 	Everything players see about who may go where. Lives in
 	StarterPlayer.StarterPlayerScripts.Client.LandAccessUI.
 
-	- The "Who can come in" button (for land owners and spot owners) opens a panel to:
+	- The "My land" button (for land owners, spot owners and people with open offers) opens a panel to:
 		pick Open, Visit only or Private for each piece of land you own,
 		see and remove your guest list and building passes,
 		mark spots of your land to sell (type a price, press Mark a spot, drag over empty ground),
@@ -25,6 +25,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local LandAccessRules = require(ReplicatedStorage.Shared.LandAccessRules)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
+
+local Hud = require(script.Parent.Hud)
 
 local LandAccessUI = {}
 
@@ -651,7 +653,7 @@ local function setOpen(open: boolean)
 	end
 	isOpen = open
 	panel.Visible = open
-	accessButton.Text = if open then "Done" else "Who can come in"
+	accessButton.Text = if open then "Done" else "My land"
 	accessButton.BackgroundColor3 = if open then OFF else BLUE
 	markingSpot = false
 	dragStart = nil
@@ -767,20 +769,16 @@ local function buildGui()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
-	accessButton = makeButton("AccessButton", "Who can come in", gui, BLUE)
-	accessButton.AnchorPoint = Vector2.new(0.5, 1)
-	accessButton.Position = UDim2.new(0.5, -220, 1, -24)
-	accessButton.Size = UDim2.fromOffset(200, 50)
+	accessButton = makeButton("AccessButton", "My land", gui, BLUE)
 	accessButton.Visible = false
+	Hud.toolbarButton(accessButton, 4)
 
 	-- Bottom right, where the Build menu goes, so the chat window never covers it. Scrolls when
 	-- the screen is short.
 	panel = Instance.new("ScrollingFrame")
 	panel.Name = "AccessPanel"
-	panel.AnchorPoint = Vector2.new(1, 1)
-	panel.Position = UDim2.new(1, -16, 1, -90)
-	panel.Size = UDim2.new(0, 310, 1, -190)
 	panel.BorderSizePixel = 0
 	panel.ScrollBarThickness = 6
 	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -790,9 +788,7 @@ local function buildGui()
 	panel.Visible = false
 	panel.Parent = gui
 	addCorner(panel, 12)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(310, 460)
-	sizeLimit.Parent = panel
+	Hud.placePanel(panel, 310)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 10)
 	padding.PaddingBottom = UDim.new(0, 10)
@@ -801,7 +797,7 @@ local function buildGui()
 	padding.Parent = panel
 	addList(panel, 6)
 
-	local title = makeLabel("Who can come in", panel, 1, true)
+	local title = makeLabel("My land", panel, 1, true)
 	title.TextSize = 20
 	title.TextColor3 = Color3.new(1, 1, 1)
 
@@ -819,8 +815,10 @@ local function buildGui()
 
 	askButton = makeButton("AskButton", "Ask to enter", gui, BLUE)
 	askButton.AnchorPoint = Vector2.new(0.5, 1)
-	askButton.Position = UDim2.new(0.5, 0, 1, -84)
-	askButton.Size = UDim2.fromOffset(360, 46)
+	askButton.Position = UDim2.new(0.5, 0, 1, -Hud.PROMPT_BOTTOM)
+	askButton.Size = UDim2.fromOffset(340, 40)
+	askButton.TextScaled = false
+	askButton.TextSize = 16
 	askButton.Visible = false
 	askButton.Activated:Connect(function()
 		local current = ask
@@ -900,8 +898,10 @@ local function buildGui()
 
 	offerButton = makeButton("OfferButton", "Offer to buy this land", gui, Color3.fromRGB(200, 150, 40))
 	offerButton.AnchorPoint = Vector2.new(0.5, 1)
-	offerButton.Position = UDim2.new(0.5, 0, 1, -84) -- same place as Ask; only one shows at a time
-	offerButton.Size = UDim2.fromOffset(300, 42)
+	offerButton.Position = UDim2.new(0.5, 0, 1, -Hud.PROMPT_BOTTOM) -- same place as Ask; only one shows at a time
+	offerButton.Size = UDim2.fromOffset(300, 40)
+	offerButton.TextScaled = false
+	offerButton.TextSize = 16
 	offerButton.Visible = false
 
 	offerFrame = Instance.new("Frame")

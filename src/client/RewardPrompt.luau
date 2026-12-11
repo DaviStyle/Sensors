@@ -14,6 +14,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
+local Hud = require(script.Parent.Hud)
+
 local RewardPrompt = {}
 
 local player = Players.LocalPlayer
@@ -56,6 +58,7 @@ local function buildGui()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
+	Hud.scale(gui)
 
 	frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
