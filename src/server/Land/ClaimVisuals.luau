@@ -9,7 +9,9 @@
 		ClaimId, MinX, MinZ, MaxX, MaxZ, Status, ListPrice, TopBid, TopBidderId, TopBidderName,
 		MinNextBid, EndsAt, OwnerUserId, OwnerName, Shares,
 		for the 2% reward: RewardUserId, RewardName, RewardAmount, RewardPercent, RewardStatus,
-		and for who may come in (see LandAccessRules): Access, AllowedIds (",1,2,"), GuestsJson
+		and for who may come in (see LandAccessRules): Access, AllowedIds (",1,2,": may come onto the
+		land), GuestsJson, BuildingPassesJson, SpotsJson
+	Spots are drawn as yellow (for sale) or purple (sold) outlines with a sign.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -23,6 +25,8 @@ local ClaimVisuals = {}
 
 local MARKED_COLOR = Color3.fromRGB(255, 150, 40)
 local OWNED_COLOR = Color3.fromRGB(70, 130, 255)
+local SPOT_FOR_SALE_COLOR = Color3.fromRGB(255, 215, 60)
+local SPOT_SOLD_COLOR = Color3.fromRGB(170, 90, 230)
 
 local function makePart(name: string, size: Vector3, position: Vector3, color: Color3): Part
 	local part = Instance.new("Part")
@@ -67,6 +71,61 @@ local function labelText(claim: any): string
 	return `MARKED · Top bid {LandGrid.formatKTs(claim.topBid.amount)} by {claim.topBid.name}\n{timing}`
 end
 
+-- Draw an outline around a rectangle of squares.
+local function outline(model: Model, rect: any, color: Color3, height: number, width: number)
+	local center, size = LandGrid.selectionBounds(rect)
+	for _, piece in
+		{
+			{ 0, -size.Y / 2 + width / 2, size.X, width },
+			{ 0, size.Y / 2 - width / 2, size.X, width },
+			{ -size.X / 2 + width / 2, 0, width, size.Y },
+			{ size.X / 2 - width / 2, 0, width, size.Y },
+		}
+	do
+		local line = makePart(
+			"Edge",
+			Vector3.new(piece[3], 0.15, piece[4]),
+			center + Vector3.new(piece[1], height, piece[2]),
+			color
+		)
+		line.Material = Enum.Material.Neon
+		line.Parent = model
+	end
+end
+
+-- A spot someone can buy, or has bought: an outline and a small sign with a label.
+local function drawSpot(model: Model, claim: any, spotId: string, spot: any)
+	local sold = spot.status == "Sold"
+	local color = if sold then SPOT_SOLD_COLOR else SPOT_FOR_SALE_COLOR
+	outline(model, spot, color, 0.16, 0.6)
+	local center = LandGrid.selectionBounds(spot)
+	local sign = makePart("SpotSign", Vector3.new(0.6, 4, 0.6), center + Vector3.new(0, 2, 0), color)
+	sign.Material = Enum.Material.Neon
+	sign:SetAttribute("ClaimId", claim.id)
+	sign:SetAttribute("SpotId", spotId)
+	sign.Parent = model
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "SpotLabel"
+	billboard.Size = UDim2.fromOffset(200, 44)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	billboard.MaxDistance = 120
+	billboard.Parent = sign
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(25, 28, 34)
+	text.BackgroundTransparency = 0.25
+	text.TextColor3 = color
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.Text = if sold
+		then `{spot.ownerName}'s spot{if spot.access == "Open" then "" else "\nPrivate"}`
+		else `SPOT FOR SALE\n{LandGrid.formatKTs(spot.price)}`
+	text.Parent = billboard
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = text
+end
+
 local function buildClaim(claim: any): Model
 	local model = Instance.new("Model")
 	model.Name = `Claim_{claim.id}`
@@ -96,6 +155,10 @@ local function buildClaim(claim: any): Model
 		)
 		line.Material = Enum.Material.Neon
 		line.Parent = model
+	end
+
+	for spotId, spot in claim.spots or {} do
+		drawSpot(model, claim, spotId, spot)
 	end
 
 	local billboard = Instance.new("BillboardGui")
@@ -136,8 +199,12 @@ local function buildClaim(claim: any): Model
 	model:SetAttribute("OwnerName", claim.ownerName or "")
 	model:SetAttribute("Shares", sharesText(claim))
 	model:SetAttribute("Access", LandAccessRules.levelOf(claim))
+	-- Everyone who may come onto the land: the owner, guests, share holders and spot owners
 	local allowedIds = {}
 	for userId in LandAccessRules.allowedIds(claim) do
+		table.insert(allowedIds, tostring(userId))
+	end
+	for userId in LandAccessRules.spotOwnerIds(claim) do
 		table.insert(allowedIds, tostring(userId))
 	end
 	model:SetAttribute("AllowedIds", `,{table.concat(allowedIds, ",")},`)
@@ -146,6 +213,29 @@ local function buildClaim(claim: any): Model
 		table.insert(guests, { userId = tonumber(key), name = name })
 	end
 	model:SetAttribute("GuestsJson", HttpService:JSONEncode(guests))
+	local passes = {}
+	for key, building in claim.buildingGuests or {} do
+		for userId, name in building.guests or {} do
+			table.insert(passes, { key = key, building = building.name, userId = tonumber(userId), name = name })
+		end
+	end
+	model:SetAttribute("BuildingPassesJson", HttpService:JSONEncode(passes))
+	local spots = {}
+	for spotId, spot in claim.spots or {} do
+		table.insert(spots, {
+			id = spotId,
+			minX = spot.minX,
+			minZ = spot.minZ,
+			maxX = spot.maxX,
+			maxZ = spot.maxZ,
+			price = spot.price,
+			status = spot.status,
+			access = spot.access or "Private",
+			ownerUserId = spot.ownerUserId,
+			ownerName = spot.ownerName,
+		})
+	end
+	model:SetAttribute("SpotsJson", HttpService:JSONEncode(spots))
 	if claim.reward then
 		model:SetAttribute("RewardUserId", claim.reward.userId)
 		model:SetAttribute("RewardName", claim.reward.name)

@@ -230,29 +230,65 @@ local function validLook(look: any): boolean
 		and BuildCatalog.validMaterial(look.material)
 end
 
-local function ownedClaims(userId: number): { any }
+type Area = { claim: any, rect: LandClaims.Rect, isOwner: boolean }
+
+--[[
+	Where `userId` may build: land they own (except spots they've sold or are selling), and
+	spots they bought on someone else's land.
+]]
+local function buildAreas(userId: number): { Area }
 	local list = {}
 	for _, claim in LandService.getClaims() do
-		if claim.status == "Owned" and claim.ownerUserId == userId then
-			table.insert(list, claim)
+		if claim.status == "Owned" then
+			if claim.ownerUserId == userId then
+				table.insert(list, { claim = claim, rect = claim, isOwner = true })
+			end
+			for _, spot in claim.spots or {} do
+				if spot.status == "Sold" and spot.ownerUserId == userId then
+					table.insert(list, { claim = claim, rect = spot, isOwner = false })
+				end
+			end
 		end
 	end
 	return list
 end
 
+local function boxesOverlap(a: Box, b: Box): boolean
+	return a.minX < b.maxX - EPSILON
+		and b.minX < a.maxX - EPSILON
+		and a.minZ < b.maxZ - EPSILON
+		and b.minZ < a.maxZ - EPSILON
+end
+
 local function claimForItem(userId: number, rect: LandClaims.Rect): any
-	for _, claim in ownedClaims(userId) do
-		if cellsInside(rect, claim) then
-			return claim
+	for _, area in buildAreas(userId) do
+		if cellsInside(rect, area.rect) then
+			local blocked = false
+			if area.isOwner then
+				for _, spot in area.claim.spots or {} do
+					blocked = blocked or LandClaims.overlaps(spot, rect)
+				end
+			end
+			if not blocked then
+				return area.claim
+			end
 		end
 	end
 	return nil
 end
 
 local function claimForPiece(userId: number, box: Box): any
-	for _, claim in ownedClaims(userId) do
-		if boxInside(box, claimBox(claim)) then
-			return claim
+	for _, area in buildAreas(userId) do
+		if boxInside(box, claimBox(area.rect)) then
+			local blocked = false
+			if area.isOwner then
+				for _, spot in area.claim.spots or {} do
+					blocked = blocked or boxesOverlap(claimBox(spot), box)
+				end
+			end
+			if not blocked then
+				return area.claim
+			end
 		end
 	end
 	return nil
@@ -348,7 +384,7 @@ local function placeStructure(player: Player, kind: any, x: any, z: any, rot: an
 	}
 	local claim = claimForItem(player.UserId, itemRect(item))
 	if not claim then
-		return false, "That has to fit completely inside land you own."
+		return false, "That has to fit inside your land or spot, and not on a spot you're selling."
 	end
 	item.claimId = claim.id
 	local problem = itemProblem(saved, item)
@@ -407,7 +443,7 @@ local function placePiece(
 	}
 	local claim = claimForPiece(player.UserId, pieceBox(piece))
 	if not claim then
-		return false, "That has to fit completely inside land you own."
+		return false, "That has to fit inside your land or spot, and not on a spot you're selling."
 	end
 	piece.claimId = claim.id
 	local problem = pieceProblem(saved, piece)
@@ -515,6 +551,17 @@ function BuildService.ownedClaimFor(userId: number, rect: LandClaims.Rect): any
 	return claimForItem(userId, rect)
 end
 
+-- Every scratch piece on `claimId` that reaches into `box` (studs).
+function BuildService.piecesInBox(claimId: string, box: Box): { any }
+	local list = {}
+	for _, piece in saved.pieces do
+		if piece.claimId == claimId and boxesOverlap(pieceBox(piece), box) then
+			table.insert(list, piece)
+		end
+	end
+	return list
+end
+
 -- The ground area of `rect` (in squares) in studs.
 function BuildService.areaBox(rect: LandClaims.Rect): Box
 	return claimBox(rect)
@@ -546,7 +593,6 @@ end
 	would push thin pieces like walls across a grid line), just tidied to avoid rounding noise.
 ]]
 function BuildService.addPieces(player: Player, claim: any, pieces: { any }): (boolean, string)
-	local box = claimBox(claim)
 	local ready = {}
 	for _, raw in pieces do
 		if
@@ -578,8 +624,8 @@ function BuildService.addPieces(player: Player, claim: any, pieces: { any }): (b
 		if py + BuildCatalog.pieceSize(raw.kind, rot).Y > BuildCatalog.MAX_BUILD_HEIGHT + EPSILON then
 			return false, `That would go higher than {BuildCatalog.MAX_BUILD_HEIGHT} studs.`
 		end
-		if not boxInside(pieceBox(piece), box) then
-			return false, "That has to fit completely inside land you own."
+		if claimForPiece(player.UserId, pieceBox(piece)) ~= claim then
+			return false, "That has to fit inside your land or spot, and not on a spot you're selling."
 		end
 		table.insert(ready, piece)
 	end

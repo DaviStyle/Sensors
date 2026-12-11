@@ -1,20 +1,25 @@
 --[[
 	LandAccessUI
-	Everything players see about who may come onto land. Lives in
+	Everything players see about who may go where. Lives in
 	StarterPlayer.StarterPlayerScripts.Client.LandAccessUI.
 
-	- Owners get a "Who can come in" button. It opens a panel to pick Open, Visit only or Private
-	  for each piece of land they own, and to remove people from the guest list.
-	- Private land you aren't allowed on gets a see-through red wall around it, and an
-	  "Ask to enter" button shows up when you walk up to it.
-	- Owners get a pop-up when someone asks to come in: Allow or Refuse.
-	- Short notices from the server ("This land is private...") show at the top of the screen.
+	- The "Who can come in" button (for land owners and spot owners) opens a panel to:
+		pick Open, Visit only or Private for each piece of land you own,
+		see and remove your guest list and building passes,
+		mark spots of your land to sell (type a price, press Mark a spot, drag over empty ground),
+		and open or close spots you bought on other people's land.
+	- Private land and other people's spots you can't go into get a see-through red wall.
+	- "Ask to enter" shows up next to private land, and after you're stopped at a building on
+	  Visit only land ("Ask to go into the Small house").
+	- Owners get a pop-up when someone asks: Just this visit, Always, or Refuse.
+	- Short notices from the server show at the top of the screen.
 	The server (LandAccess) makes the real decisions; this only shows them.
 ]]
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local LandAccessRules = require(ReplicatedStorage.Shared.LandAccessRules)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
@@ -26,10 +31,16 @@ local player = Players.LocalPlayer
 local ON = Color3.fromRGB(46, 160, 90)
 local OFF = Color3.fromRGB(60, 66, 78)
 local RED = Color3.fromRGB(200, 70, 70)
+local BLUE = Color3.fromRGB(70, 130, 255)
 local PANEL = Color3.fromRGB(25, 28, 34)
+local TEXT = Color3.fromRGB(220, 225, 235)
+local DIM = Color3.fromRGB(170, 178, 190)
+local GOLD = Color3.fromRGB(255, 220, 110)
 local WALL_COLOR = Color3.fromRGB(230, 70, 70)
+local SPOT_COLOR = Color3.fromRGB(255, 215, 60)
 local WALL_HEIGHT = 60
 local ASK_DISTANCE = 14 -- studs from private land at which "Ask to enter" shows
+local BLOCKED_ASK_SECONDS = 20 -- how long "Ask to go into..." stays after being stopped at a building
 
 local remotes: Folder
 local claimsFolder: Folder
@@ -38,26 +49,41 @@ local onOpen: (() -> ())? = nil
 
 local accessButton: TextButton
 local panel: ScrollingFrame
-local landTitle: TextLabel
-local levelButtons: { [string]: TextButton } = {}
-local levelInfo: TextLabel
-local guestList: Frame
+local content: Frame
 local statusLabel: TextLabel
 local askButton: TextButton
 local noticeLabel: TextLabel
 local requestFrame: Frame
 local requestText: TextLabel
+local spotPreview: Part
 
 local isOpen = false
 local landIndex = 1
-local askClaimId: string? = nil
-local requests: { { claimId: string, userId: number, name: string } } = {}
+local typing = false
+local dirty = false
+local spotPrice = ""
+local markingSpot = false
+local dragStart: { x: number, z: number }? = nil
+local ask: { claimId: string, buildingKey: string? }? = nil
+local blocked: { claimId: string, buildingKey: string, buildingName: string, ownerName: string, at: number }? = nil
+local visitLand: { [string]: boolean } = {} -- land you have a pass to for this visit
+local requests: { any } = {}
 local noticeToken = 0
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius)
 	corner.Parent = parent
+end
+
+local function addList(parent: Instance, gap: number, horizontal: boolean?)
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, gap)
+	if horizontal then
+		layout.FillDirection = Enum.FillDirection.Horizontal
+	end
+	layout.Parent = parent
 end
 
 local function makeButton(name: string, text: string, parent: Instance, color: Color3?): TextButton
@@ -79,19 +105,49 @@ local function makeButton(name: string, text: string, parent: Instance, color: C
 	return button
 end
 
-local function makeLabel(text: string, parent: Instance, height: number, order: number?): TextLabel
+local function makeLabel(text: string, parent: Instance, order: number, bold: boolean?): TextLabel
 	local label = Instance.new("TextLabel")
-	label.LayoutOrder = order or 0
-	label.Size = UDim2.new(1, 0, 0, height)
+	label.LayoutOrder = order
+	label.Size = UDim2.fromScale(1, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Gotham
+	label.Font = if bold then Enum.Font.GothamBold else Enum.Font.Gotham
 	label.TextWrapped = true
-	label.TextSize = 14
-	label.TextColor3 = Color3.fromRGB(220, 225, 235)
+	label.TextSize = if bold then 16 else 14
+	label.TextColor3 = if bold then GOLD else TEXT
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = text
 	label.Parent = parent
 	return label
+end
+
+local function makeRow(parent: Instance, order: number, height: number): Frame
+	local row = Instance.new("Frame")
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, height)
+	row.BackgroundTransparency = 1
+	row.Parent = parent
+	return row
+end
+
+-- A line of text with a button on the right.
+local function makeItem(parent: Instance, order: number, text: string, buttonText: string, color: Color3): TextButton
+	local row = makeRow(parent, order, 30)
+	local label = makeLabel(text, row, 0)
+	label.AutomaticSize = Enum.AutomaticSize.None
+	label.Size = UDim2.new(1, -92, 1, 0)
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.TextWrapped = false
+	local button = makeButton(buttonText, buttonText, row, color)
+	button.AnchorPoint = Vector2.new(1, 0)
+	button.Position = UDim2.fromScale(1, 0)
+	button.Size = UDim2.new(0, 86, 1, 0)
+	return button
+end
+
+local function decode(claim: Instance, attribute: string): { any }
+	local ok, value = pcall(HttpService.JSONDecode, HttpService, claim:GetAttribute(attribute) or "[]")
+	return if ok and type(value) == "table" then value else {}
 end
 
 local function myClaims(): { Instance }
@@ -107,22 +163,44 @@ local function myClaims(): { Instance }
 	return list
 end
 
--- Is the local player allowed on this claim? (Same rule as the server, from the claim's attributes.)
+-- Spots you bought on other people's land: { claim, spot }
+local function mySpots(): { { claim: Instance, spot: any } }
+	local list = {}
+	for _, claim in claimsFolder:GetChildren() do
+		for _, spot in decode(claim, "SpotsJson") do
+			if spot.status == "Sold" and spot.ownerUserId == player.UserId then
+				table.insert(list, { claim = claim, spot = spot })
+			end
+		end
+	end
+	return list
+end
+
+-- May the local player come onto this claim? (Same rule as the server, from the claim's attributes.)
 local function mayEnter(claim: Instance): boolean
-	if claim:GetAttribute("Access") ~= "Private" then
+	if claim:GetAttribute("Access") ~= "Private" or visitLand[claim:GetAttribute("ClaimId")] then
 		return true
 	end
 	local allowed = claim:GetAttribute("AllowedIds")
 	return type(allowed) == "string" and string.find(allowed, `,{player.UserId},`, 1, true) ~= nil
 end
 
-local function boxOf(claim: Instance): (number, number, number, number)
+local function boxOf(rect: any): (number, number, number, number)
 	local origin = LandGrid.ORIGIN
 	local cell = LandGrid.CELL_SIZE
-	return origin.X + ((claim:GetAttribute("MinX") :: number) - 1) * cell,
-		origin.X + (claim:GetAttribute("MaxX") :: number) * cell,
-		origin.Z + ((claim:GetAttribute("MinZ") :: number) - 1) * cell,
-		origin.Z + (claim:GetAttribute("MaxZ") :: number) * cell
+	return origin.X + (rect.minX - 1) * cell,
+		origin.X + rect.maxX * cell,
+		origin.Z + (rect.minZ - 1) * cell,
+		origin.Z + rect.maxZ * cell
+end
+
+local function rectOf(claim: Instance): any
+	return {
+		minX = claim:GetAttribute("MinX"),
+		maxX = claim:GetAttribute("MaxX"),
+		minZ = claim:GetAttribute("MinZ"),
+		maxZ = claim:GetAttribute("MaxZ"),
+	}
 end
 
 local function showNotice(text: string)
@@ -137,59 +215,88 @@ local function showNotice(text: string)
 	end)
 end
 
--- Red see-through walls around private land you aren't allowed on.
+local function setStatus(text: string, good: boolean?)
+	statusLabel.Text = text
+	statusLabel.TextColor3 = if good == false then Color3.fromRGB(255, 120, 110) else TEXT
+end
+
+-- Red see-through walls around places you can't go into.
+local function addWalls(rect: any, name: string)
+	local minX, maxX, minZ, maxZ = boxOf(rect)
+	local centerY = LandGrid.TOP + WALL_HEIGHT / 2
+	local sides = {
+		{ Vector3.new(maxX - minX, WALL_HEIGHT, 1), Vector3.new((minX + maxX) / 2, centerY, minZ) },
+		{ Vector3.new(maxX - minX, WALL_HEIGHT, 1), Vector3.new((minX + maxX) / 2, centerY, maxZ) },
+		{ Vector3.new(1, WALL_HEIGHT, maxZ - minZ), Vector3.new(minX, centerY, (minZ + maxZ) / 2) },
+		{ Vector3.new(1, WALL_HEIGHT, maxZ - minZ), Vector3.new(maxX, centerY, (minZ + maxZ) / 2) },
+	}
+	for _, side in sides do
+		local wall = Instance.new("Part")
+		wall.Name = name
+		wall.Anchored = true
+		wall.CanCollide = true
+		wall.CanQuery = false
+		wall.CanTouch = false
+		wall.CastShadow = false
+		wall.Material = Enum.Material.ForceField
+		wall.Color = WALL_COLOR
+		wall.Transparency = 0.3
+		wall.Size = side[1]
+		wall.Position = side[2]
+		wall.Parent = walls
+	end
+end
+
 local function refreshWalls()
 	walls:ClearAllChildren()
 	for _, claim in claimsFolder:GetChildren() do
-		if claim:GetAttribute("Status") == "Owned" and not mayEnter(claim) then
-			local minX, maxX, minZ, maxZ = boxOf(claim)
-			local centerY = LandGrid.TOP + WALL_HEIGHT / 2
-			local sides = {
-				{ Vector3.new(maxX - minX, WALL_HEIGHT, 1), Vector3.new((minX + maxX) / 2, centerY, minZ) },
-				{ Vector3.new(maxX - minX, WALL_HEIGHT, 1), Vector3.new((minX + maxX) / 2, centerY, maxZ) },
-				{ Vector3.new(1, WALL_HEIGHT, maxZ - minZ), Vector3.new(minX, centerY, (minZ + maxZ) / 2) },
-				{ Vector3.new(1, WALL_HEIGHT, maxZ - minZ), Vector3.new(maxX, centerY, (minZ + maxZ) / 2) },
-			}
-			for _, side in sides do
-				local wall = Instance.new("Part")
-				wall.Name = `Wall_{claim:GetAttribute("ClaimId")}`
-				wall.Anchored = true
-				wall.CanCollide = true
-				wall.CanQuery = false
-				wall.CanTouch = false
-				wall.CastShadow = false
-				wall.Material = Enum.Material.ForceField
-				wall.Color = WALL_COLOR
-				wall.Transparency = 0.3
-				wall.Size = side[1]
-				wall.Position = side[2]
-				wall.Parent = walls
+		if claim:GetAttribute("Status") == "Owned" then
+			if not mayEnter(claim) then
+				addWalls(rectOf(claim), `Wall_{claim:GetAttribute("ClaimId")}`)
+			else
+				for _, spot in decode(claim, "SpotsJson") do
+					if not LandAccessRules.canEnterSpot(spot, player.UserId) then
+						addWalls(spot, `SpotWall_{spot.id}`)
+					end
+				end
 			end
 		end
 	end
 end
 
--- Show "Ask to enter" when you're right next to private land you can't go on.
+-- The "Ask" button: after being stopped at a building, or when next to private land.
 local function refreshAskButton()
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	askClaimId = nil
-	if root then
-		local position = root.Position
-		for _, claim in claimsFolder:GetChildren() do
-			if claim:GetAttribute("Status") == "Owned" and not mayEnter(claim) then
-				local minX, maxX, minZ, maxZ = boxOf(claim)
-				local dx = math.max(minX - position.X, 0, position.X - maxX)
-				local dz = math.max(minZ - position.Z, 0, position.Z - maxZ)
-				if math.sqrt(dx * dx + dz * dz) < ASK_DISTANCE then
-					askClaimId = claim:GetAttribute("ClaimId")
-					askButton.Text = `Ask {claim:GetAttribute("OwnerName")} to let you in`
-					break
+	ask = nil
+	if blocked and os.clock() - blocked.at < BLOCKED_ASK_SECONDS then
+		ask = { claimId = blocked.claimId, buildingKey = blocked.buildingKey }
+		askButton.Text = `Ask {blocked.ownerName} to go into the {blocked.buildingName}`
+	else
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local position = root.Position
+			for _, claim in claimsFolder:GetChildren() do
+				if claim:GetAttribute("Status") == "Owned" and not mayEnter(claim) then
+					local minX, maxX, minZ, maxZ = boxOf(rectOf(claim))
+					local dx = math.max(minX - position.X, 0, position.X - maxX)
+					local dz = math.max(minZ - position.Z, 0, position.Z - maxZ)
+					if math.sqrt(dx * dx + dz * dz) < ASK_DISTANCE then
+						ask = { claimId = claim:GetAttribute("ClaimId") }
+						askButton.Text = `Ask {claim:GetAttribute("OwnerName")} to let you in`
+						break
+					end
 				end
 			end
 		end
 	end
-	askButton.Visible = askClaimId ~= nil
+	askButton.Visible = ask ~= nil
+end
+
+local function call(remoteName: string, ...: any): boolean
+	setStatus("Saving...")
+	local ok, message = remotes:WaitForChild(remoteName):InvokeServer(...)
+	setStatus(message, ok)
+	return ok
 end
 
 local function currentClaim(): Instance?
@@ -201,58 +308,228 @@ local function currentClaim(): Instance?
 	return list[landIndex]
 end
 
-local function refreshPanel()
-	local claim = currentClaim()
-	if not claim then
-		return
-	end
-	local count = #myClaims()
-	local width = (claim:GetAttribute("MaxX") :: number) - (claim:GetAttribute("MinX") :: number) + 1
-	local depth = (claim:GetAttribute("MaxZ") :: number) - (claim:GetAttribute("MinZ") :: number) + 1
-	landTitle.Text = if count > 1
-		then `Your land {landIndex} of {count} ({width} x {depth} squares)`
-		else `Your land ({width} x {depth} squares)`
-	local level = claim:GetAttribute("Access") or "Open"
-	for name, button in levelButtons do
-		button.BackgroundColor3 = if name == level then ON else OFF
-	end
-	levelInfo.Text = LandAccessRules.DESCRIPTIONS[level] or ""
+-- Panel ------------------------------------------------------------------------------------------
 
-	for _, child in guestList:GetChildren() do
-		if child:IsA("Frame") or child:IsA("TextLabel") then
-			child:Destroy()
-		end
-	end
-	local ok, guests = pcall(HttpService.JSONDecode, HttpService, claim:GetAttribute("GuestsJson") or "[]")
-	if not ok or #guests == 0 then
-		makeLabel("No guests yet. People who ask and you allow show up here.", guestList, 36)
-	else
-		table.sort(guests, function(a, b)
-			return tostring(a.name) < tostring(b.name)
+-- LayoutOrder for the next row of the panel, top to bottom.
+local rowCount = 0
+local function nextOrder(): number
+	rowCount += 1
+	return rowCount
+end
+
+local function showLand(claim: Instance)
+	local count = #myClaims()
+	local rect = rectOf(claim)
+	local claimId = claim:GetAttribute("ClaimId")
+
+	local chooser = makeRow(content, nextOrder(), 28)
+	local width, depth = rect.maxX - rect.minX + 1, rect.maxZ - rect.minZ + 1
+	local title = makeLabel(
+		if count > 1
+			then `Your land {landIndex} of {count} ({width} x {depth})`
+			else `Your land ({width} x {depth} squares)`,
+		chooser,
+		0
+	)
+	title.AutomaticSize = Enum.AutomaticSize.None
+	title.Position = UDim2.fromOffset(34, 0)
+	title.Size = UDim2.new(1, -68, 1, 0)
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	if count > 1 then
+		local previous = makeButton("Previous", "<", chooser)
+		previous.Size = UDim2.fromOffset(28, 28)
+		local nextLand = makeButton("Next", ">", chooser)
+		nextLand.AnchorPoint = Vector2.new(1, 0)
+		nextLand.Position = UDim2.fromScale(1, 0)
+		nextLand.Size = UDim2.fromOffset(28, 28)
+		previous.Activated:Connect(function()
+			landIndex = if landIndex <= 1 then count else landIndex - 1
+			LandAccessUI.refresh()
 		end)
-		for i, guest in guests do
-			local row = Instance.new("Frame")
-			row.LayoutOrder = i
-			row.Size = UDim2.new(1, -8, 0, 30)
-			row.BackgroundTransparency = 1
-			row.Parent = guestList
-			local name = makeLabel(tostring(guest.name), row, 30)
-			name.Size = UDim2.new(1, -90, 1, 0)
-			local remove = makeButton("Remove", "Remove", row, RED)
-			remove.AnchorPoint = Vector2.new(1, 0)
-			remove.Position = UDim2.fromScale(1, 0)
-			remove.Size = UDim2.new(0, 84, 1, 0)
-			remove.Activated:Connect(function()
-				statusLabel.Text = "Saving..."
-				local done, message =
-					remotes:WaitForChild("RemoveGuest"):InvokeServer(claim:GetAttribute("ClaimId"), guest.userId)
-				statusLabel.Text = message
-				if not done then
-					statusLabel.TextColor3 = RED
-				end
+		nextLand.Activated:Connect(function()
+			landIndex = if landIndex >= count then 1 else landIndex + 1
+			LandAccessUI.refresh()
+		end)
+	end
+
+	local levels = makeRow(content, nextOrder(), 36)
+	levels.Name = "Levels"
+	addList(levels, 6, true)
+	local level = claim:GetAttribute("Access") or "Open"
+	for i, name in LandAccessRules.LEVELS do
+		local button = makeButton(name, LandAccessRules.NAMES[name], levels, if name == level then ON else OFF)
+		button.LayoutOrder = i
+		button.Size = UDim2.new(1 / 3, -4, 1, 0)
+		button.Activated:Connect(function()
+			call("SetLandAccess", claimId, name)
+		end)
+	end
+	makeLabel(LandAccessRules.DESCRIPTIONS[level] or "", content, nextOrder()).TextColor3 = DIM
+
+	-- Guest list
+	makeLabel("Guest list (always allowed in)", content, nextOrder(), true)
+	local guests = decode(claim, "GuestsJson")
+	table.sort(guests, function(a, b)
+		return tostring(a.name) < tostring(b.name)
+	end)
+	if #guests == 0 then
+		makeLabel('Nobody yet. Add someone below, or pick "Always" when they ask.', content, nextOrder()).TextColor3 =
+			DIM
+	end
+	for _, guest in guests do
+		makeItem(content, nextOrder(), tostring(guest.name), "Remove", RED).Activated:Connect(function()
+			call("RemoveGuest", claimId, guest.userId)
+		end)
+	end
+	local addRow = makeRow(content, nextOrder(), 30)
+	local nameBox = Instance.new("TextBox")
+	nameBox.Name = "GuestName"
+	nameBox.Size = UDim2.new(1, -92, 1, 0)
+	nameBox.BackgroundColor3 = Color3.fromRGB(55, 60, 72)
+	nameBox.Font = Enum.Font.Gotham
+	nameBox.TextSize = 14
+	nameBox.TextColor3 = Color3.new(1, 1, 1)
+	nameBox.PlaceholderText = "Add by username"
+	nameBox.ClearTextOnFocus = false
+	nameBox.Text = ""
+	nameBox.Parent = addRow
+	addCorner(nameBox, 6)
+	nameBox.Focused:Connect(function()
+		typing = true
+	end)
+	nameBox.FocusLost:Connect(function()
+		typing = false
+		if dirty then
+			dirty = false
+			LandAccessUI.refresh()
+		end
+	end)
+	local add = makeButton("AddGuest", "Add", addRow, ON)
+	add.AnchorPoint = Vector2.new(1, 0)
+	add.Position = UDim2.fromScale(1, 0)
+	add.Size = UDim2.new(0, 86, 1, 0)
+	add.Activated:Connect(function()
+		call("AddGuest", claimId, nameBox.Text)
+	end)
+
+	-- Building passes
+	local passes = decode(claim, "BuildingPassesJson")
+	if #passes > 0 then
+		makeLabel("Building passes", content, nextOrder(), true)
+		table.sort(passes, function(a, b)
+			return `{a.building}{a.name}` < `{b.building}{b.name}`
+		end)
+		for _, pass in passes do
+			makeItem(content, nextOrder(), `{pass.name} · {pass.building}`, "Remove", RED).Activated:Connect(function()
+				call("RemoveGuest", claimId, pass.userId, pass.key)
 			end)
 		end
 	end
+
+	-- Spots to sell
+	makeLabel("Sell a spot of this land", content, nextOrder(), true)
+	local sellRow = makeRow(content, nextOrder(), 32)
+	local priceBox = Instance.new("TextBox")
+	priceBox.Name = "SpotPrice"
+	priceBox.Size = UDim2.new(0.42, -4, 1, 0)
+	priceBox.BackgroundColor3 = Color3.fromRGB(55, 60, 72)
+	priceBox.Font = Enum.Font.GothamBold
+	priceBox.TextSize = 15
+	priceBox.TextColor3 = Color3.new(1, 1, 1)
+	priceBox.PlaceholderText = "Price (KTs)"
+	priceBox.ClearTextOnFocus = false
+	priceBox.Text = spotPrice
+	priceBox.Parent = sellRow
+	addCorner(priceBox, 6)
+	priceBox.Focused:Connect(function()
+		typing = true
+	end)
+	priceBox:GetPropertyChangedSignal("Text"):Connect(function()
+		spotPrice = priceBox.Text
+	end)
+	priceBox.FocusLost:Connect(function()
+		typing = false
+		if dirty then
+			dirty = false
+			LandAccessUI.refresh()
+		end
+	end)
+	local mark = makeButton("MarkSpot", if markingSpot then "Drag on your land..." else "Mark a spot", sellRow, BLUE)
+	mark.AnchorPoint = Vector2.new(1, 0)
+	mark.Position = UDim2.fromScale(1, 0)
+	mark.Size = UDim2.fromScale(0.58, 1)
+	mark.Activated:Connect(function()
+		local price = tonumber(spotPrice)
+		if not price or price < 1 or price ~= math.floor(price) then
+			setStatus("Type a price first (whole KTs).", false)
+			return
+		end
+		markingSpot = not markingSpot
+		setStatus(if markingSpot then "Now drag over an empty area of your land." else "")
+		LandAccessUI.refresh()
+	end)
+	local spots = decode(claim, "SpotsJson")
+	table.sort(spots, function(a, b)
+		return `{a.minX},{a.minZ}` < `{b.minX},{b.minZ}`
+	end)
+	for _, spot in spots do
+		local size = `{spot.maxX - spot.minX + 1}x{spot.maxZ - spot.minZ + 1} spot`
+		if spot.status == "Sold" then
+			makeLabel(`{size} · sold to {spot.ownerName}`, content, nextOrder()).TextColor3 = DIM
+		else
+			makeItem(content, nextOrder(), `{size} · {LandGrid.formatKTs(spot.price)}`, "Cancel", RED).Activated:Connect(
+				function()
+					call("CancelSpot", claimId, spot.id)
+				end
+			)
+		end
+	end
+end
+
+local function showMySpots()
+	local spots = mySpots()
+	if #spots == 0 then
+		return
+	end
+	makeLabel("Spots you bought", content, nextOrder(), true)
+	makeLabel("Only you can go into your spot, unless you open it (for a shop, say).", content, nextOrder()).TextColor3 =
+		DIM
+	for _, entry in spots do
+		local spot = entry.spot
+		local open = spot.access == "Open"
+		local text = `On {entry.claim:GetAttribute("OwnerName")}'s land · {if open then "Open" else "Private"}`
+		makeItem(content, nextOrder(), text, if open then "Make private" else "Open it", if open then RED else ON).Activated:Connect(
+			function()
+				call("SetSpotAccess", entry.claim:GetAttribute("ClaimId"), spot.id, if open then "Private" else "Open")
+			end
+		)
+	end
+end
+
+function LandAccessUI.refresh()
+	if not isOpen then
+		return
+	end
+	if typing then
+		dirty = true
+		return
+	end
+	-- Rebuild the rows, keeping the scroll position (the list shrinks to nothing for a moment)
+	local scroll = panel.CanvasPosition
+	for _, child in content:GetChildren() do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+	rowCount = 0
+	local claim = currentClaim()
+	if claim then
+		showLand(claim)
+	end
+	showMySpots()
+	task.defer(function()
+		panel.CanvasPosition = scroll
+	end)
 end
 
 local function setOpen(open: boolean)
@@ -262,26 +539,107 @@ local function setOpen(open: boolean)
 	isOpen = open
 	panel.Visible = open
 	accessButton.Text = if open then "Done" else "Who can come in"
-	accessButton.BackgroundColor3 = if open then OFF else Color3.fromRGB(70, 130, 255)
-	statusLabel.Text = ""
-	if open then
-		refreshPanel()
-	end
+	accessButton.BackgroundColor3 = if open then OFF else BLUE
+	markingSpot = false
+	dragStart = nil
+	spotPreview.Parent = nil
+	setStatus("")
+	LandAccessUI.refresh()
 end
+
+-- Marking a spot: drag over the ground -----------------------------------------------------------
+
+local function cellUnder(screen: Vector2): (number?, number?)
+	local camera = workspace.CurrentCamera
+	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
+	if math.abs(ray.Direction.Y) < 1e-4 then
+		return nil, nil
+	end
+	local t = (LandGrid.TOP - ray.Origin.Y) / ray.Direction.Y
+	if t < 0 then
+		return nil, nil
+	end
+	return LandGrid.worldToCell(ray.Origin + ray.Direction * t)
+end
+
+local function dragRect(x: number, z: number): any
+	local start = dragStart :: { x: number, z: number }
+	return {
+		minX = math.min(start.x, x),
+		maxX = math.max(start.x, x),
+		minZ = math.min(start.z, z),
+		maxZ = math.max(start.z, z),
+	}
+end
+
+local function showSpotPreview(rect: any)
+	local center, size = LandGrid.selectionBounds(rect)
+	spotPreview.Size = Vector3.new(size.X - 0.2, 0.6, size.Y - 0.2)
+	spotPreview.CFrame = CFrame.new(center + Vector3.new(0, 0.3, 0))
+	spotPreview.Parent = workspace
+end
+
+local function watchDragging()
+	local function isPress(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if markingSpot and not gameProcessed and isPress(input) then
+			local x, z = cellUnder(Vector2.new(input.Position.X, input.Position.Y))
+			if x and z then
+				dragStart = { x = x, z = z }
+				showSpotPreview(dragRect(x, z))
+			end
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if
+			markingSpot
+			and dragStart
+			and (
+				input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
+		then
+			local x, z = cellUnder(Vector2.new(input.Position.X, input.Position.Y))
+			if x and z then
+				showSpotPreview(dragRect(x, z))
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if markingSpot and dragStart and isPress(input) then
+			local x, z = cellUnder(Vector2.new(input.Position.X, input.Position.Y))
+			local start = dragStart :: { x: number, z: number }
+			local rect = dragRect(x or start.x, z or start.z)
+			dragStart = nil
+			markingSpot = false
+			spotPreview.Parent = nil
+			call("SellSpot", rect, tonumber(spotPrice))
+			LandAccessUI.refresh()
+		end
+	end)
+end
+
+-- Requests from visitors -------------------------------------------------------------------------
 
 local function showNextRequest()
 	local request = requests[1]
 	requestFrame.Visible = request ~= nil
 	if request then
-		requestText.Text = `{request.name} wants to come onto your private land.`
+		requestText.Text = if request.buildingKey
+			then `{request.name} wants to go into your {request.buildingName}.`
+			else `{request.name} wants to come onto your private land.`
 	end
 end
 
-local function answerRequest(allow: boolean)
+local function answerRequest(answer: string)
 	local request = table.remove(requests, 1)
 	showNextRequest()
 	if request then
-		local _, message = remotes:WaitForChild("AnswerEntry"):InvokeServer(request.claimId, request.userId, allow)
+		local _, message = remotes
+			:WaitForChild("AnswerEntry")
+			:InvokeServer(request.claimId, request.userId, answer, request.buildingKey)
 		showNotice(message)
 	end
 end
@@ -293,135 +651,69 @@ local function buildGui()
 	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	accessButton = makeButton("AccessButton", "Who can come in", gui, Color3.fromRGB(70, 130, 255))
+	accessButton = makeButton("AccessButton", "Who can come in", gui, BLUE)
 	accessButton.AnchorPoint = Vector2.new(0.5, 1)
 	accessButton.Position = UDim2.new(0.5, -220, 1, -24)
 	accessButton.Size = UDim2.fromOffset(200, 50)
 	accessButton.Visible = false
 
-	-- Scrolls when the screen is short (phones, small windows)
+	-- Bottom right, where the Build menu goes, so the chat window never covers it. Scrolls when
+	-- the screen is short.
 	panel = Instance.new("ScrollingFrame")
 	panel.Name = "AccessPanel"
-	-- Bottom right, where the Build menu goes, so the chat window never covers it
 	panel.AnchorPoint = Vector2.new(1, 1)
 	panel.Position = UDim2.new(1, -16, 1, -90)
-	panel.Size = UDim2.new(0, 300, 1, -190)
+	panel.Size = UDim2.new(0, 310, 1, -190)
 	panel.BorderSizePixel = 0
 	panel.ScrollBarThickness = 6
 	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	panel.CanvasSize = UDim2.new()
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(300, 380)
-	sizeLimit.Parent = panel
 	panel.BackgroundColor3 = PANEL
 	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
 	panel.Parent = gui
 	addCorner(panel, 12)
+	local sizeLimit = Instance.new("UISizeConstraint")
+	sizeLimit.MaxSize = Vector2.new(310, 460)
+	sizeLimit.Parent = panel
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 10)
 	padding.PaddingBottom = UDim.new(0, 10)
 	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 14)
 	padding.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = panel
+	addList(panel, 6)
 
-	local title = makeLabel("Who can come in", panel, 24, 1)
-	title.Font = Enum.Font.GothamBold
+	local title = makeLabel("Who can come in", panel, 1, true)
 	title.TextSize = 20
+	title.TextColor3 = Color3.new(1, 1, 1)
 
-	local landRow = Instance.new("Frame")
-	landRow.Name = "LandChooser"
-	landRow.LayoutOrder = 2
-	landRow.Size = UDim2.new(1, 0, 0, 28)
-	landRow.BackgroundTransparency = 1
-	landRow.Parent = panel
-	local previous = makeButton("Previous", "<", landRow)
-	previous.Size = UDim2.fromOffset(28, 28)
-	local nextLand = makeButton("Next", ">", landRow)
-	nextLand.AnchorPoint = Vector2.new(1, 0)
-	nextLand.Position = UDim2.fromScale(1, 0)
-	nextLand.Size = UDim2.fromOffset(28, 28)
-	landTitle = makeLabel("", landRow, 28)
-	landTitle.Position = UDim2.fromOffset(34, 0)
-	landTitle.Size = UDim2.new(1, -68, 1, 0)
-	landTitle.TextXAlignment = Enum.TextXAlignment.Center
-	previous.Activated:Connect(function()
-		landIndex -= 1
-		if landIndex < 1 then
-			landIndex = #myClaims()
-		end
-		refreshPanel()
-	end)
-	nextLand.Activated:Connect(function()
-		landIndex += 1
-		if landIndex > #myClaims() then
-			landIndex = 1
-		end
-		refreshPanel()
-	end)
+	content = Instance.new("Frame")
+	content.Name = "Content"
+	content.LayoutOrder = 2
+	content.Size = UDim2.fromScale(1, 0)
+	content.AutomaticSize = Enum.AutomaticSize.Y
+	content.BackgroundTransparency = 1
+	content.Parent = panel
+	addList(content, 6)
 
-	local levelRow = Instance.new("Frame")
-	levelRow.Name = "Levels"
-	levelRow.LayoutOrder = 3
-	levelRow.Size = UDim2.new(1, 0, 0, 36)
-	levelRow.BackgroundTransparency = 1
-	levelRow.Parent = panel
-	local rowLayout = Instance.new("UIListLayout")
-	rowLayout.FillDirection = Enum.FillDirection.Horizontal
-	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	rowLayout.Padding = UDim.new(0, 6)
-	rowLayout.Parent = levelRow
-	for i, level in LandAccessRules.LEVELS do
-		local button = makeButton(level, LandAccessRules.NAMES[level], levelRow)
-		button.LayoutOrder = i
-		button.Size = UDim2.new(1 / 3, -4, 1, 0)
-		levelButtons[level] = button
-		button.Activated:Connect(function()
-			local claim = currentClaim()
-			if not claim then
-				return
-			end
-			statusLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
-			statusLabel.Text = "Saving..."
-			local ok, message = remotes:WaitForChild("SetLandAccess"):InvokeServer(claim:GetAttribute("ClaimId"), level)
-			statusLabel.Text = message
-			if not ok then
-				statusLabel.TextColor3 = RED
-			end
-		end)
-	end
-
-	levelInfo = makeLabel("", panel, 36, 4)
-	local guestTitle = makeLabel("Guest list (always allowed in)", panel, 20, 5)
-	guestTitle.Font = Enum.Font.GothamBold
-
-	guestList = Instance.new("Frame")
-	guestList.LayoutOrder = 6
-	guestList.Size = UDim2.fromScale(1, 0)
-	guestList.AutomaticSize = Enum.AutomaticSize.Y
-	guestList.BackgroundTransparency = 1
-	guestList.Parent = panel
-	local guestLayout = Instance.new("UIListLayout")
-	guestLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	guestLayout.Padding = UDim.new(0, 4)
-	guestLayout.Parent = guestList
-
-	statusLabel = makeLabel("", panel, 36, 7)
+	statusLabel = makeLabel("", panel, 3)
 	statusLabel.Name = "Status"
 
-	askButton = makeButton("AskButton", "Ask to enter", gui, Color3.fromRGB(70, 130, 255))
+	askButton = makeButton("AskButton", "Ask to enter", gui, BLUE)
 	askButton.AnchorPoint = Vector2.new(0.5, 1)
 	askButton.Position = UDim2.new(0.5, 0, 1, -84)
-	askButton.Size = UDim2.fromOffset(320, 46)
+	askButton.Size = UDim2.fromOffset(360, 46)
 	askButton.Visible = false
 	askButton.Activated:Connect(function()
-		if askClaimId then
-			local _, message = remotes:WaitForChild("RequestEntry"):InvokeServer(askClaimId)
+		local current = ask
+		if current then
+			local _, message = remotes:WaitForChild("RequestEntry"):InvokeServer(current.claimId, current.buildingKey)
 			showNotice(message)
+			if current.buildingKey then
+				blocked = nil
+				refreshAskButton()
+			end
 		end
 	end)
 
@@ -429,7 +721,7 @@ local function buildGui()
 	noticeLabel.Name = "Notice"
 	noticeLabel.AnchorPoint = Vector2.new(0.5, 0)
 	noticeLabel.Position = UDim2.new(0.5, 0, 0, 70)
-	noticeLabel.Size = UDim2.fromOffset(460, 44)
+	noticeLabel.Size = UDim2.fromOffset(480, 44)
 	noticeLabel.BackgroundColor3 = PANEL
 	noticeLabel.BackgroundTransparency = 0.1
 	noticeLabel.Font = Enum.Font.GothamBold
@@ -449,35 +741,55 @@ local function buildGui()
 	requestFrame.Name = "EntryRequest"
 	requestFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 	requestFrame.Position = UDim2.fromScale(0.5, 0.42)
-	requestFrame.Size = UDim2.fromOffset(400, 170)
+	requestFrame.Size = UDim2.fromOffset(440, 176)
 	requestFrame.BackgroundColor3 = PANEL
 	requestFrame.Visible = false
 	requestFrame.Parent = gui
 	addCorner(requestFrame, 14)
-	local requestTitle = makeLabel("Someone wants to come in", requestFrame, 28)
+	local requestTitle = makeLabel("Someone wants to come in", requestFrame, 0, true)
+	requestTitle.AutomaticSize = Enum.AutomaticSize.None
 	requestTitle.Position = UDim2.fromOffset(16, 12)
 	requestTitle.Size = UDim2.new(1, -32, 0, 28)
-	requestTitle.Font = Enum.Font.GothamBold
 	requestTitle.TextSize = 20
-	requestTitle.TextColor3 = Color3.fromRGB(255, 220, 110)
-	requestText = makeLabel("", requestFrame, 50)
+	requestText = makeLabel("", requestFrame, 0)
+	requestText.AutomaticSize = Enum.AutomaticSize.None
 	requestText.Position = UDim2.fromOffset(16, 46)
 	requestText.Size = UDim2.new(1, -32, 0, 50)
 	requestText.TextSize = 17
-	local allow = makeButton("Allow", "Allow", requestFrame, ON)
-	allow.AnchorPoint = Vector2.new(0, 1)
-	allow.Position = UDim2.new(0, 16, 1, -14)
-	allow.Size = UDim2.new(0.5, -22, 0, 42)
-	local refuse = makeButton("Refuse", "Refuse", requestFrame, RED)
-	refuse.AnchorPoint = Vector2.new(1, 1)
-	refuse.Position = UDim2.new(1, -16, 1, -14)
-	refuse.Size = UDim2.new(0.5, -22, 0, 42)
-	allow.Activated:Connect(function()
-		answerRequest(true)
-	end)
-	refuse.Activated:Connect(function()
-		answerRequest(false)
-	end)
+	local buttons = Instance.new("Frame")
+	buttons.Name = "Buttons"
+	buttons.AnchorPoint = Vector2.new(0.5, 1)
+	buttons.Position = UDim2.new(0.5, 0, 1, -14)
+	buttons.Size = UDim2.new(1, -32, 0, 44)
+	buttons.BackgroundTransparency = 1
+	buttons.Parent = requestFrame
+	addList(buttons, 8, true)
+	for i, choice in
+		{
+			{ "Visit", "Just this visit", ON },
+			{ "Always", "Always", BLUE },
+			{ "Refuse", "Refuse", RED },
+		}
+	do
+		local button = makeButton(choice[1], choice[2], buttons, choice[3])
+		button.LayoutOrder = i
+		button.Size = UDim2.new(1 / 3, -6, 1, 0)
+		button.TextScaled = false
+		button.TextSize = 17
+		button.Activated:Connect(function()
+			answerRequest(choice[1])
+		end)
+	end
+
+	spotPreview = Instance.new("Part")
+	spotPreview.Name = "SpotPreview"
+	spotPreview.Anchored = true
+	spotPreview.CanCollide = false
+	spotPreview.CanQuery = false
+	spotPreview.CanTouch = false
+	spotPreview.Material = Enum.Material.Neon
+	spotPreview.Color = SPOT_COLOR
+	spotPreview.Transparency = 0.5
 end
 
 function LandAccessUI.close()
@@ -494,18 +806,19 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 	walls.Name = "PrivateLandWalls"
 	walls.Parent = workspace
 	buildGui()
+	watchDragging()
 
 	accessButton.Activated:Connect(function()
 		setOpen(not isOpen)
 	end)
 
 	local function refresh()
-		local owns = #myClaims() > 0
-		accessButton.Visible = owns
-		if not owns then
+		local shows = #myClaims() > 0 or #mySpots() > 0
+		accessButton.Visible = shows
+		if not shows then
 			LandAccessUI.close()
-		elseif isOpen then
-			refreshPanel()
+		else
+			LandAccessUI.refresh()
 		end
 		refreshWalls()
 		refreshAskButton()
@@ -520,12 +833,31 @@ function LandAccessUI.start(options: { onOpen: (() -> ())? }?)
 			showNotice(data)
 		elseif kind == "Request" then
 			for _, request in requests do
-				if request.claimId == data.claimId and request.userId == data.userId then
+				if
+					request.claimId == data.claimId
+					and request.userId == data.userId
+					and request.buildingKey == data.buildingKey
+				then
 					return
 				end
 			end
 			table.insert(requests, data)
 			showNextRequest()
+		elseif kind == "Pass" then
+			if not data.buildingKey then
+				visitLand[data.claimId] = true
+				refreshWalls()
+			end
+			refreshAskButton()
+		elseif kind == "Blocked" then
+			blocked = {
+				claimId = data.claimId,
+				buildingKey = data.buildingKey,
+				buildingName = data.buildingName,
+				ownerName = data.ownerName,
+				at = os.clock(),
+			}
+			refreshAskButton()
 		end
 	end)
 

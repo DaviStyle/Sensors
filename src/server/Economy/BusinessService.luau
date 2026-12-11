@@ -16,7 +16,7 @@
 
 	Saved in Businesses_v1 under the block key:
 		{ lastRound, gameKept, businesses = { [businessId] = { price, waiting, carry, earned } } }
-	A businessId is "<claimId>/<kind>".
+	A businessId is "<claimId>/<kind>", or "<claimId>:<spotId>/<kind>" on a spot someone bought.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -47,6 +47,9 @@ export type Business = {
 	id: string,
 	kind: BusinessRules.Kind,
 	claim: any,
+	ownerUserId: number, -- the land owner, or whoever bought the spot it stands on
+	ownerName: string,
+	spot: any?, -- the spot it stands on, if any
 	quality: number,
 	counterId: string, -- the ready-made item that is its counter
 	position: Vector3, -- middle of the counter's square(s), on the ground
@@ -67,17 +70,45 @@ local function fire(player: Player, kind: string, data: any)
 	end
 end
 
--- Every business standing in the city right now, worked out from what is built on owned land.
+--[[
+	Who an item on a claim belongs to, as a "place": the land owner's land, or a spot someone
+	bought on it. Returns the place key ("<claimId>" or "<claimId>:<spotId>"), owner id and name.
+]]
+local function placeOf(claim: any, item: any): (string?, number?, string?, any)
+	if item.ownerUserId == claim.ownerUserId then
+		return claim.id, claim.ownerUserId, claim.ownerName, nil
+	end
+	for spotId, spot in claim.spots or {} do
+		if
+			spot.status == "Sold"
+			and spot.ownerUserId == item.ownerUserId
+			and item.x >= spot.minX
+			and item.x <= spot.maxX
+			and item.z >= spot.minZ
+			and item.z <= spot.maxZ
+		then
+			return `{claim.id}:{spotId}`, spot.ownerUserId, spot.ownerName, spot
+		end
+	end
+	return nil, nil, nil, nil
+end
+
+-- Every business standing in the city right now, worked out from what is built on owned land
+-- (and on spots players bought).
 local function current(): { [string]: Business }
 	local claims = LandService.getClaims()
 	local items = BuildService.getItems()
-	-- How many of each item stand on each claim
+	-- How many of each item stand in each place
 	local counts: { [string]: { [string]: number } } = {}
 	local ids = {}
 	for id, item in items do
-		table.insert(ids, id)
-		counts[item.claimId] = counts[item.claimId] or {}
-		counts[item.claimId][item.kind] = (counts[item.claimId][item.kind] or 0) + 1
+		local claim = claims[item.claimId]
+		local place = claim and claim.status == "Owned" and placeOf(claim, item)
+		if place then
+			table.insert(ids, id)
+			counts[place] = counts[place] or {}
+			counts[place][item.kind] = (counts[place][item.kind] or 0) + 1
+		end
 	end
 	table.sort(ids) -- so the same counter is picked every time
 	local found: { [string]: Business } = {}
@@ -85,16 +116,20 @@ local function current(): { [string]: Business }
 		local item = items[id]
 		local kind = BusinessRules.kindForCounter(item.kind)
 		local claim = claims[item.claimId]
-		if kind and claim and claim.status == "Owned" and claim.ownerUserId == item.ownerUserId then
-			local businessId = `{item.claimId}/{kind.id}`
-			if not found[businessId] then
+		if kind then
+			local place, ownerUserId, ownerName, spot = placeOf(claim, item)
+			local businessId = `{place}/{kind.id}`
+			if place and not found[businessId] then
 				local w, d = BuildCatalog.footprint(item.kind, item.rot)
 				local origin = LandGrid.ORIGIN
 				found[businessId] = {
 					id = businessId,
 					kind = kind,
 					claim = claim,
-					quality = BusinessRules.quality(kind, counts[item.claimId]),
+					ownerUserId = ownerUserId :: number,
+					ownerName = ownerName :: string,
+					spot = spot,
+					quality = BusinessRules.quality(kind, counts[place :: string]),
 					counterId = id,
 					position = Vector3.new(
 						origin.X + (item.x - 1 + w / 2) * LandGrid.CELL_SIZE,
@@ -162,7 +197,7 @@ local function updatePrompt(business: Business, price: number)
 	local p = prompt :: ProximityPrompt
 	p:SetAttribute("BusinessId", business.id)
 	p.ActionText = `Buy a {business.kind.product} ({LandGrid.formatKTs(price)})`
-	p.ObjectText = `{business.claim.ownerName}'s {business.kind.name}`
+	p.ObjectText = `{business.ownerName}'s {business.kind.name}`
 end
 
 -- Show every business to players (ReplicatedStorage.Businesses) and keep the Buy prompts right.
@@ -181,8 +216,9 @@ local function publish()
 		info:SetAttribute("BusinessId", id)
 		info:SetAttribute("Kind", business.kind.id)
 		info:SetAttribute("ClaimId", business.claim.id)
-		info:SetAttribute("OwnerUserId", business.claim.ownerUserId)
-		info:SetAttribute("OwnerName", business.claim.ownerName)
+		info:SetAttribute("OwnerUserId", business.ownerUserId)
+		info:SetAttribute("OwnerName", business.ownerName)
+		info:SetAttribute("PrivateSpot", business.spot ~= nil and business.spot.access ~= "Open")
 		info:SetAttribute("Price", price)
 		info:SetAttribute("Quality", math.floor(business.quality * 100 + 0.5) / 100)
 		info:SetAttribute("Visitors", math.floor(visitors[id] * 100 + 0.5) / 100)
@@ -281,7 +317,7 @@ end
 
 function BusinessService.setPrice(player: Player, businessId: any, price: any): (boolean, string)
 	local business = type(businessId) == "string" and current()[businessId]
-	if not business or business.claim.ownerUserId ~= player.UserId then
+	if not business or business.ownerUserId ~= player.UserId then
 		return false, "You can only change your own business."
 	end
 	local kind = business.kind
@@ -301,7 +337,7 @@ end
 function BusinessService.collect(player: Player): (boolean, string)
 	local mine = {}
 	for id, business in current() do
-		if business.claim.ownerUserId == player.UserId then
+		if business.ownerUserId == player.UserId then
 			table.insert(mine, id)
 		end
 	end
@@ -342,12 +378,15 @@ function BusinessService.buy(player: Player, businessId: any): (boolean, string)
 	if not business then
 		return false, "That business is closed."
 	end
-	if business.claim.ownerUserId == player.UserId then
+	if business.ownerUserId == player.UserId then
 		fire(player, "Notice", "This is your own business. Customers buy here.")
 		return false, "Own business"
 	end
-	if not LandAccessRules.canEnter(business.claim, player.UserId) then
-		return false, "That land is private."
+	if
+		not LandAccessRules.canEnter(business.claim, player.UserId)
+		or (business.spot and not LandAccessRules.canEnterSpot(business.spot, player.UserId))
+	then
+		return false, "That place is private."
 	end
 	local price = priceOf(saved, business)
 	local kind = business.kind
@@ -368,8 +407,8 @@ function BusinessService.buy(player: Player, businessId: any): (boolean, string)
 		fire(player, "Notice", "Something went wrong, so you got your KTs back.")
 		return false, "Not saved"
 	end
-	fire(player, "Notice", `You bought a {kind.product} at {business.claim.ownerName}'s {kind.name}!`)
-	local owner = Players:GetPlayerByUserId(business.claim.ownerUserId)
+	fire(player, "Notice", `You bought a {kind.product} at {business.ownerName}'s {kind.name}!`)
+	local owner = Players:GetPlayerByUserId(business.ownerUserId)
 	if owner then
 		fire(owner, "Notice", `{player.DisplayName} bought a {kind.product}! +{LandGrid.formatKTs(toOwner)} waiting`)
 	end
@@ -381,8 +420,11 @@ function BusinessService.goTo(player: Player, businessId: any): (boolean, string
 	if not business then
 		return false, "That business is closed."
 	end
-	if not LandAccessRules.canEnter(business.claim, player.UserId) then
-		return false, "That land is private."
+	if
+		not LandAccessRules.canEnter(business.claim, player.UserId)
+		or (business.spot and not LandAccessRules.canEnterSpot(business.spot, player.UserId))
+	then
+		return false, "That place is private."
 	end
 	local character = player.Character
 	if not character then
@@ -393,7 +435,7 @@ function BusinessService.goTo(player: Player, businessId: any): (boolean, string
 	local pivot = if model then (model :: Model):GetPivot() else CFrame.new(business.position)
 	local spot = pivot.Position + pivot.LookVector * 9 + Vector3.new(0, 4, 0)
 	character:PivotTo(CFrame.lookAt(spot, Vector3.new(pivot.X, spot.Y, pivot.Z)))
-	return true, `Welcome to {business.claim.ownerName}'s {business.kind.name}!`
+	return true, `Welcome to {business.ownerName}'s {business.kind.name}!`
 end
 
 -- For testing in Studio

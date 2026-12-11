@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.8.0"
+Config.VERSION = "0.9.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {

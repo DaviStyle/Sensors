@@ -62,9 +62,26 @@ Once you own land, press **Who can come in** to choose one of three levels for e
 
 - **Open** (the default): anyone can walk in and use everything.
 - **Visit only:** anyone can walk around, but only you and your guests can go into buildings, climb onto them or use things there.
-- **Private:** a see-through red wall keeps everyone else out. When someone walks up to it they can press **Ask to enter**. If you're in the same server you get a pop-up to **Allow** or **Refuse**. Allowed players go on your saved guest list, which you can edit in the same panel.
+- **Private:** a see-through red wall keeps everyone else out. When someone walks up to it they can press **Ask to enter**.
 
-People with a 2% share of your land always count as guests.
+When someone asks, and you're in the same server, you get a pop-up with three answers:
+
+- **Just this visit:** they can come in until they leave the game.
+- **Always:** they go on your saved guest list.
+- **Refuse:** they stay out.
+
+On **Visit only** land, a visitor who is stopped at a building gets a button to ask for that one building ("Ask Davi to go into the Small house"). Answering **Always** gives them a building pass for just that building. Everything you build from scratch pieces counts as one building, "your custom builds".
+
+The same panel shows your guest list (you can also add someone by typing their Roblox username) and your building passes, each with a **Remove** button. People with a 2% share of your land always count as guests.
+
+### Selling a spot of your land
+
+You can sell part of your land to another player. In **Who can come in**, type a price, press **Mark a spot** and drag over an empty area of your land. A yellow outline and a "SPOT FOR SALE" sign appear. A buyer walks onto the sign and presses **Buy**.
+
+- The sale is between the two of you: you set the price and get all of it. The game takes nothing.
+- The buyer owns the spot for good. Only they can go into it (not even you), and they can build there or run a business there.
+- The buyer can open their spot to everyone (handy for a shop) or keep it private, in their own **Who can come in** panel.
+- You can cancel a spot until someone buys it. You can't build on a spot you're selling or have sold.
 
 ### Where the code is
 

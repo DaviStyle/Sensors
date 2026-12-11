@@ -2,7 +2,7 @@
 	BuildTool
 	The "Build" menu for land you own. Lives in StarterPlayer.StarterPlayerScripts.Client.BuildTool.
 
-	The Build button appears once you own land. The menu has five tabs:
+	The Build button appears once you own land (or a spot on someone else's land). The menu has five tabs:
 		Buildings  ready-made houses, shops, towers, trees, paving
 		Roads      road squares, zebra crossings, sidewalks, street lights, fences, benches
 		Business   ticket booth, rides, shop counter, laptop workbench (see BusinessRules)
@@ -17,6 +17,7 @@
 	This script only asks. The server (BuildService) checks every request and decides.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -162,15 +163,51 @@ local function cellsInside(inner: LandClaims.Rect, outer: LandClaims.Rect): bool
 		and inner.maxZ <= outer.maxZ
 end
 
--- Same rules as the server, so the preview colour is right before you click.
-local function itemFits(rect: LandClaims.Rect): boolean
-	local inside = false
-	for _, claim in myClaims() do
-		if cellsInside(rect, attributeRect(claim)) then
-			inside = true
+type Area = { rect: LandClaims.Rect, blocked: { LandClaims.Rect } }
+
+-- Where you can build: your land (except spots you're selling or sold) and spots you bought.
+local function myAreas(): { Area }
+	local list = {}
+	for _, claim in claimsFolder:GetChildren() do
+		if claim:GetAttribute("Status") == "Owned" then
+			local ok, spots = pcall(HttpService.JSONDecode, HttpService, claim:GetAttribute("SpotsJson") or "[]")
+			if not ok then
+				spots = {}
+			end
+			if claim:GetAttribute("OwnerUserId") == player.UserId then
+				table.insert(list, { rect = attributeRect(claim), blocked = spots })
+			end
+			for _, spot in spots do
+				if spot.status == "Sold" and spot.ownerUserId == player.UserId then
+					table.insert(list, { rect = spot, blocked = {} })
+				end
+			end
 		end
 	end
-	if not inside then
+	return list
+end
+
+-- Is this rectangle of squares somewhere you can build?
+local function rectIsMine(rect: LandClaims.Rect): boolean
+	for _, area in myAreas() do
+		if cellsInside(rect, area.rect) then
+			local clear = true
+			for _, spot in area.blocked do
+				if LandClaims.overlaps(spot, rect) then
+					clear = false
+				end
+			end
+			if clear then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Same rules as the server, so the preview colour is right before you click.
+local function itemFits(rect: LandClaims.Rect): boolean
+	if not rectIsMine(rect) then
 		return false
 	end
 	for _, structure in structuresFolder:GetChildren() do
@@ -187,17 +224,27 @@ local function pieceFits(center: Vector3, size: Vector3, bottom: number): boolea
 	end
 	local origin = LandGrid.ORIGIN
 	local cell = LandGrid.CELL_SIZE
-	for _, claim in myClaims() do
-		local rect = attributeRect(claim)
-		local minX, maxX = origin.X + (rect.minX - 1) * cell, origin.X + rect.maxX * cell
-		local minZ, maxZ = origin.Z + (rect.minZ - 1) * cell, origin.Z + rect.maxZ * cell
-		if
-			center.X - size.X / 2 >= minX - 0.01
-			and center.X + size.X / 2 <= maxX + 0.01
-			and center.Z - size.Z / 2 >= minZ - 0.01
-			and center.Z + size.Z / 2 <= maxZ + 0.01
-		then
-			return true
+	local function studs(rect: LandClaims.Rect): (number, number, number, number)
+		return origin.X + (rect.minX - 1) * cell,
+			origin.X + rect.maxX * cell,
+			origin.Z + (rect.minZ - 1) * cell,
+			origin.Z + rect.maxZ * cell
+	end
+	local left, right = center.X - size.X / 2, center.X + size.X / 2
+	local top, bottomZ = center.Z - size.Z / 2, center.Z + size.Z / 2
+	for _, area in myAreas() do
+		local minX, maxX, minZ, maxZ = studs(area.rect)
+		if left >= minX - 0.01 and right <= maxX + 0.01 and top >= minZ - 0.01 and bottomZ <= maxZ + 0.01 then
+			local clear = true
+			for _, spot in area.blocked do
+				local sx1, sx2, sz1, sz2 = studs(spot)
+				if left < sx2 - 0.01 and sx1 < right - 0.01 and top < sz2 - 0.01 and sz1 < bottomZ - 0.01 then
+					clear = false
+				end
+			end
+			if clear then
+				return true
+			end
 		end
 	end
 	return false
@@ -339,12 +386,7 @@ local function updatePreview()
 			rect = { minX = x, minZ = z, maxX = x + w - 1, maxZ = z + d - 1 }
 		end
 		local center, size = LandGrid.selectionBounds(rect)
-		local inside = false
-		for _, claim in myClaims() do
-			if cellsInside(rect, attributeRect(claim)) then
-				inside = true
-			end
-		end
+		local inside = rectIsMine(rect)
 		local height = if chosen == SAVE_AREA then 0.6 else 4
 		ghostBox.Size = Vector3.new(size.X - 0.2, height, size.Y - 0.2)
 		ghostBox.CFrame = CFrame.new(center + Vector3.new(0, height / 2, 0))
@@ -855,7 +897,7 @@ function BuildTool.start(options: { onOpen: (() -> ())? }?)
 
 	-- Show the Build button only to players who own land.
 	local function refreshButton()
-		local owns = #myClaims() > 0
+		local owns = #myAreas() > 0
 		buildButton.Visible = owns
 		if not owns then
 			BuildTool.close()

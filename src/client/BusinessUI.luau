@@ -288,7 +288,10 @@ local function showPlaces()
 	for _, kindId in BusinessRules.ORDER do
 		local kind = BusinessRules.KINDS[kindId]
 		local places = list(function(info)
-			return info:GetAttribute("Kind") == kindId and mayEnter(info:GetAttribute("ClaimId"))
+			local yours = info:GetAttribute("OwnerUserId") == player.UserId
+			return info:GetAttribute("Kind") == kindId
+				and mayEnter(info:GetAttribute("ClaimId"))
+				and (yours or not info:GetAttribute("PrivateSpot"))
 		end)
 		if #places > 0 then
 			any = true
@@ -384,7 +387,7 @@ local function buildGui()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Businesses"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 4
+	gui.DisplayOrder = 3 -- under the land access panel, which can reach up past the Businesses button
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	openButton = makeButton("OpenButton", "Businesses", gui, Color3.fromRGB(200, 140, 40))
