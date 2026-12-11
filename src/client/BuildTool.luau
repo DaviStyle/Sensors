@@ -7,6 +7,8 @@
 		Roads      road squares, zebra crossings, sidewalks, street lights, fences, benches
 		Scratch    basic pieces (blocks, walls, windows, floors, pillars, roof slopes) that you
 		           stack into your own design: point at the ground or at another piece
+		Designs    save an area of your scratch pieces as a named design, then place it again
+		           anywhere on your land (turned any way); Remove + click a design deletes it
 	Under the tabs you pick the colour, trim colour and material. Move the mouse over your land to
 	see where it goes (green = fits, red = doesn't), press R or Turn to turn it, and click to place.
 	"Paint" recolours something you already built with the chosen colours, "Remove" takes it away.
@@ -44,6 +46,9 @@ local mode = "Place" -- "Place", "Paint" or "Remove"
 local rotation = 0
 local look = { color = 1, trim = 1, material = 1 }
 local mouseAt: Vector3? = nil -- last mouse position on screen
+local designs: { { name: string, w: number, d: number, count: number } } = {}
+local dragStart: { x: number, z: number }? = nil -- first corner while dragging out an area to save
+local SAVE_AREA = "__save"
 local onOpen: (() -> ())? = nil
 
 local buildButton: TextButton
@@ -55,6 +60,9 @@ local choiceButtons: { [string]: TextButton } = {}
 local colorSwatches: { GuiButton } = {}
 local trimSwatches: { GuiButton } = {}
 local trimSection: { GuiObject } = {}
+local lookSection: { GuiObject } = {}
+local nameRow: Frame
+local nameBox: TextBox
 local materialButtons: { TextButton } = {}
 local modeButtons: { [string]: TextButton } = {}
 local preview: Folder
@@ -274,6 +282,17 @@ local function piecePlacement(): (Vector3?, number?)
 	return Vector3.new(x, LandGrid.TOP + snappedBottom + size.Y / 2, z), snappedBottom
 end
 
+-- Designs ------------------------------------------------------------------------------------
+
+local function designFor(id: string): { name: string, w: number, d: number, count: number }?
+	for _, design in designs do
+		if `design:{design.name}` == id then
+			return design
+		end
+	end
+	return nil
+end
+
 -- Preview ------------------------------------------------------------------------------------
 
 local function hidePreview()
@@ -296,6 +315,40 @@ local function updatePreview()
 		return
 	end
 	if not chosen then
+		return
+	end
+	if tab == "Designs" then
+		local x, z = cellUnderMouse()
+		if not x or not z then
+			return
+		end
+		local rect
+		if chosen == SAVE_AREA then
+			local start = dragStart or { x = x, z = z }
+			rect = LandGrid.selectionFromCorners(start.x, start.z, x, z)
+		else
+			local design = designFor(chosen)
+			if not design then
+				return
+			end
+			local w, d = design.w, design.d
+			if rotation % 2 == 1 then
+				w, d = d, w
+			end
+			rect = { minX = x, minZ = z, maxX = x + w - 1, maxZ = z + d - 1 }
+		end
+		local center, size = LandGrid.selectionBounds(rect)
+		local inside = false
+		for _, claim in myClaims() do
+			if cellsInside(rect, attributeRect(claim)) then
+				inside = true
+			end
+		end
+		local height = if chosen == SAVE_AREA then 0.6 else 4
+		ghostBox.Size = Vector3.new(size.X - 0.2, height, size.Y - 0.2)
+		ghostBox.CFrame = CFrame.new(center + Vector3.new(0, height / 2, 0))
+		ghostBox.Color = if inside then (if chosen == SAVE_AREA then PICKED else FITS) else BLOCKED
+		ghostBox.Parent = preview
 		return
 	end
 	if tab == "Scratch" then
@@ -337,9 +390,13 @@ local function refreshLook()
 	for index, button in materialButtons do
 		button.BackgroundColor3 = if index == look.material then PICKED else OFF
 	end
-	for _, thing in trimSection do
-		thing.Visible = tab ~= "Scratch"
+	for _, thing in lookSection do
+		thing.Visible = tab ~= "Designs"
 	end
+	for _, thing in trimSection do
+		thing.Visible = tab ~= "Scratch" and tab ~= "Designs"
+	end
+	nameRow.Visible = tab == "Designs"
 end
 
 local function refreshButtons()
@@ -361,7 +418,17 @@ local function setStatusForState()
 	if mode == "Paint" then
 		setStatus("Pick colours, then click something you built to paint it.")
 	elseif mode == "Remove" then
-		setStatus("Click something you built to remove it.")
+		setStatus(
+			if tab == "Designs"
+				then "Click a design in the list to delete it, or something you built to remove it."
+				else "Click something you built to remove it."
+		)
+	elseif tab == "Designs" and not chosen then
+		setStatus("Save an area of your scratch pieces, or pick a design to place.")
+	elseif chosen == SAVE_AREA then
+		setStatus("Type a name above, then drag over your pieces on your land.")
+	elseif tab == "Designs" then
+		setStatus("Move over your land and click to place your design. R turns it.")
 	elseif not chosen then
 		setStatus(if tab == "Scratch" then "Pick a piece to stack." else "Pick something to build.")
 	elseif tab == "Scratch" then
@@ -390,13 +457,23 @@ local function setMode(newMode: string)
 	updatePreview()
 end
 
+local deleteDesign: (string) -> ()
+
 local function fillChoices()
 	for _, button in choiceButtons do
 		button:Destroy()
 	end
 	table.clear(choiceButtons)
 	local ids, names = {}, {}
-	if tab == "Scratch" then
+	if tab == "Designs" then
+		table.insert(ids, SAVE_AREA)
+		names[SAVE_AREA] = "+ Save an area"
+		for _, design in designs do
+			local id = `design:{design.name}`
+			table.insert(ids, id)
+			names[id] = `{design.name} {design.w}x{design.d}`
+		end
+	elseif tab == "Scratch" then
 		for _, id in BuildCatalog.PIECE_ORDER do
 			table.insert(ids, id)
 			names[id] = BuildCatalog.pieces[id].name
@@ -417,16 +494,42 @@ local function fillChoices()
 	for order, id in ids do
 		local button = textButton(id, names[id], choiceGrid, order)
 		button.Activated:Connect(function()
+			if tab == "Designs" and mode == "Remove" and id ~= SAVE_AREA then
+				deleteDesign(id)
+				return
+			end
 			choose(if chosen == id and mode == "Place" then nil else id)
 		end)
 		choiceButtons[id] = button
 	end
 end
 
+local function refreshDesigns()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild("ListDesigns")
+	if not remote then
+		return
+	end
+	local ok, list = pcall(function()
+		return remote:InvokeServer()
+	end)
+	if ok and type(list) == "table" then
+		designs = list
+	end
+	if tab == "Designs" then
+		fillChoices()
+		refreshButtons()
+	end
+end
+
 local function setTab(newTab: string)
 	tab = newTab
+	dragStart = nil
 	fillChoices()
 	choose(nil)
+	if newTab == "Designs" then
+		task.spawn(refreshDesigns)
+	end
 end
 
 -- While building, hide the floating "OWNED by" label over your own land so it doesn't block the view.
@@ -464,7 +567,46 @@ local function ask(remoteName: string, ...: any)
 	updatePreview()
 end
 
+deleteDesign = function(id: string)
+	local design = designFor(id)
+	if design then
+		ask("DeleteDesign", design.name)
+		if chosen == id then
+			chosen = nil
+		end
+		refreshDesigns()
+	end
+end
+
+local function finishSaveArea()
+	local start = dragStart
+	dragStart = nil
+	local x, z = cellUnderMouse()
+	if not start or not x or not z then
+		updatePreview()
+		return
+	end
+	ask("SaveDesign", nameBox.Text, LandGrid.selectionFromCorners(start.x, start.z, x, z))
+	refreshDesigns()
+end
+
 local function click()
+	if tab == "Designs" and mode == "Place" and chosen then
+		local x, z = cellUnderMouse()
+		if not x or not z then
+			return
+		end
+		if chosen == SAVE_AREA then
+			dragStart = { x = x, z = z }
+			updatePreview()
+		else
+			local design = designFor(chosen)
+			if design then
+				ask("PlaceDesign", design.name, x, z, rotation)
+			end
+		end
+		return
+	end
 	if mode ~= "Place" then
 		local target = targetUnderMouse()
 		if not target then
@@ -584,8 +726,8 @@ local function buildGui()
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.TextColor3 = Color3.new(1, 1, 1)
 
-	local tabs = row(panel, 2, 26, 3)
-	for order, name in { "Buildings", "Roads", "Scratch" } do
+	local tabs = row(panel, 2, 26, 4)
+	for order, name in { "Buildings", "Roads", "Scratch", "Designs" } do
 		local button = textButton(name, name, tabs, order)
 		button.Activated:Connect(function()
 			setTab(name)
@@ -593,24 +735,49 @@ local function buildGui()
 		tabButtons[name] = button
 	end
 
-	choiceGrid = row(panel, 3, 28, 2)
+	nameRow = Instance.new("Frame")
+	nameRow.LayoutOrder = 3
+	nameRow.Size = UDim2.new(1, 0, 0, 28)
+	nameRow.BackgroundTransparency = 1
+	nameRow.Visible = false
+	nameRow.Parent = panel
+	nameBox = Instance.new("TextBox")
+	nameBox.Size = UDim2.fromScale(1, 1)
+	nameBox.BackgroundColor3 = Color3.fromRGB(45, 48, 56)
+	nameBox.Font = Enum.Font.Gotham
+	nameBox.TextSize = 15
+	nameBox.TextColor3 = Color3.new(1, 1, 1)
+	nameBox.PlaceholderText = "Design name"
+	nameBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
+	nameBox.Text = ""
+	nameBox.ClearTextOnFocus = false
+	nameBox.Parent = nameRow
+	addCorner(nameBox, 6)
 
-	label("Colour", panel, 4, 14)
-	colorSwatches = swatchRow(panel, 5, function(index)
+	choiceGrid = row(panel, 4, 28, 2)
+
+	local colourLabel = label("Colour", panel, 5, 14)
+	colorSwatches = swatchRow(panel, 6, function(index)
 		look.color = index
 		refreshLook()
 	end)
-	local trimLabel = label("Trim / roof", panel, 6, 14)
+	local trimLabel = label("Trim / roof", panel, 7, 14)
 	local trimRow: Frame? = nil
-	trimSwatches = swatchRow(panel, 7, function(index)
+	trimSwatches = swatchRow(panel, 8, function(index)
 		look.trim = index
 		refreshLook()
 	end)
 	trimRow = (trimSwatches[1] :: GuiButton).Parent :: Frame
 	trimSection = { trimLabel, trimRow :: Frame }
 
-	label("Material", panel, 8, 14)
-	local materials = row(panel, 9, 22, 3)
+	local materialLabel = label("Material", panel, 9, 14)
+	local materials = row(panel, 10, 22, 3)
+	lookSection = {
+		colourLabel,
+		(colorSwatches[1] :: GuiButton).Parent :: Frame,
+		materialLabel,
+		materials,
+	}
 	for index, entry in BuildCatalog.MATERIALS do
 		local button = textButton(entry.name, entry.name, materials, index)
 		button.Activated:Connect(function()
@@ -620,7 +787,7 @@ local function buildGui()
 		table.insert(materialButtons, button)
 	end
 
-	local actions = row(panel, 10, 26, 3)
+	local actions = row(panel, 11, 26, 3)
 	local turn = textButton("Turn", "Turn (R)", actions, 1)
 	turn.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
 	turn.Activated:Connect(function()
@@ -636,7 +803,7 @@ local function buildGui()
 		modeButtons[name] = button
 	end
 
-	statusLabel = label("", panel, 11, 34)
+	statusLabel = label("", panel, 12, 34)
 	statusLabel.Font = Enum.Font.Gotham
 	statusLabel.TextWrapped = true
 	statusLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -724,6 +891,15 @@ function BuildTool.start(options: { onOpen: (() -> ())? }?)
 		end
 		mouseAt = input.Position
 		click()
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		local isRelease = input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		if isOpen and isRelease and dragStart then
+			mouseAt = input.Position
+			finishSaveArea()
+		end
 	end)
 end
 

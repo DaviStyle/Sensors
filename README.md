@@ -19,7 +19,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
 | 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
 | 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | Done (marking, bidding, ownership, 2% choice) |
-| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | In progress (buildings, roads, colours, scratch pieces done) |
+| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | In progress (buildings, roads, colours, scratch pieces, saved designs done) |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
 | 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
 | 7. Social play | Friends, groups, collaboration, invites | Planned |
@@ -76,11 +76,12 @@ Land is saved under a region and block name (`Genesis-1/0_0`), so every server r
 
 ## Building
 
-Once you own land, a **Build** button appears. The menu has three tabs:
+Once you own land, a **Build** button appears. The menu has four tabs:
 
 - **Buildings:** ready-made small house, shop, office tower, tree and paving.
 - **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
 - **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.
+- **Designs:** your own templates. Type a name, press **+ Save an area** and drag over scratch pieces you built to save them as a design. Pick a saved design to place a copy anywhere on land you own, turned any way you like (press **R**). With **Remove** on, clicking a design in the list deletes it. You can keep up to 12 designs of up to 300 pieces each, and they go with you to any land you own.
 
 Under the tabs you choose a **colour**, a **trim / roof** colour and a **material** (smooth, brick, concrete, wood, marble, metal). A green preview means it fits, red means it doesn't. Press **R** or **Turn** to turn it. **Paint** recolours something you already built, and **Remove** takes it away.
 
@@ -91,6 +92,7 @@ The server checks everything: you can only build inside land you own, ready-made
 | `src/shared/BuildCatalog.luau` | Everything you can build, the colours and materials, and the limits |
 | `src/server/Building/BuildService.luau` | Placing, painting and removing (all checked on the server), and saving |
 | `src/server/Building/StructureModels.luau` | What each building, road piece and scratch piece looks like |
+| `src/server/Building/DesignService.luau` | Saving, listing, placing and deleting your own designs |
 | `src/client/BuildTool.luau` | The **Build** menu and the preview |
 
 ## Tech stack

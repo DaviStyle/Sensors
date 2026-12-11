@@ -497,6 +497,113 @@ local function guarded(action: (Player, ...any) -> (boolean, string)): (Player, 
 	end
 end
 
+-- For saved designs (DesignService) -----------------------------------------------------------
+
+-- Your land that fully contains `rect` (in squares), if any.
+function BuildService.ownedClaimFor(userId: number, rect: LandClaims.Rect): any
+	return claimForItem(userId, rect)
+end
+
+-- The ground area of `rect` (in squares) in studs.
+function BuildService.areaBox(rect: LandClaims.Rect): Box
+	return claimBox(rect)
+end
+
+-- Copies of your own scratch pieces whose centres are inside `rect` (in squares).
+function BuildService.piecesIn(userId: number, rect: LandClaims.Rect): { any }
+	local box = claimBox(rect)
+	local list = {}
+	for _, piece in saved.pieces do
+		if
+			piece.ownerUserId == userId
+			and piece.x > box.minX
+			and piece.x < box.maxX
+			and piece.z > box.minZ
+			and piece.z < box.maxZ
+		then
+			table.insert(list, table.clone(piece))
+		end
+	end
+	return list
+end
+
+--[[
+	Adds many scratch pieces to `claim` at once, all or nothing. Each piece needs kind, x, y, z
+	(world studs, y above the ground), rot, color and material. Pieces that would land exactly on
+	an existing one are skipped.
+	Positions are kept as given (designs are already on the grid; snapping again after a turn
+	would push thin pieces like walls across a grid line), just tidied to avoid rounding noise.
+]]
+function BuildService.addPieces(player: Player, claim: any, pieces: { any }): (boolean, string)
+	local box = claimBox(claim)
+	local ready = {}
+	for _, raw in pieces do
+		if
+			not BuildCatalog.pieces[raw.kind]
+			or not isWholeNumber(raw.rot)
+			or not validLook({ color = raw.color, trim = raw.color, material = raw.material })
+		then
+			return false, "That design has a piece the game doesn't know."
+		end
+		if not (isFiniteNumber(raw.x) and isFiniteNumber(raw.z) and isFiniteNumber(raw.y)) then
+			return false, "Something went wrong. Try again."
+		end
+		local rot = raw.rot % 4
+		local step = BuildCatalog.PIECE_HEIGHT_STEP
+		local px = math.floor(raw.x * 1000 + 0.5) / 1000
+		local pz = math.floor(raw.z * 1000 + 0.5) / 1000
+		local py = math.max(0, math.floor(raw.y / step + 0.5) * step)
+		local piece = {
+			kind = raw.kind,
+			x = px,
+			y = py,
+			z = pz,
+			rot = rot,
+			color = raw.color,
+			material = raw.material,
+			ownerUserId = player.UserId,
+			claimId = claim.id,
+		}
+		if py + BuildCatalog.pieceSize(raw.kind, rot).Y > BuildCatalog.MAX_BUILD_HEIGHT + EPSILON then
+			return false, `That would go higher than {BuildCatalog.MAX_BUILD_HEIGHT} studs.`
+		end
+		if not boxInside(pieceBox(piece), box) then
+			return false, "That has to fit completely inside land you own."
+		end
+		table.insert(ready, piece)
+	end
+	local added = 0
+	local ok, reason = save(function(doc)
+		added = 0
+		local count = 0
+		for _, other in doc.pieces do
+			if other.claimId == claim.id then
+				count += 1
+			end
+		end
+		for _, piece in ready do
+			local problem = pieceProblem(doc, piece)
+			if problem == nil then
+				doc.pieces[HttpService:GenerateGUID(false)] = piece
+				added += 1
+			elseif count + added >= BuildCatalog.MAX_PIECES_PER_PLOT then
+				return problem
+			end
+		end
+		if count + added > BuildCatalog.MAX_PIECES_PER_PLOT then
+			return `Your land can hold at most {BuildCatalog.MAX_PIECES_PER_PLOT} pieces.`
+		end
+		return nil
+	end)
+	if not ok then
+		return false, reason or "Couldn't save that."
+	end
+	if added == 0 then
+		return false, "That design is already built there."
+	end
+	return true, `Placed {added} pieces.`
+end
+
 -- Exposed so the rules can be tested from Studio.
 BuildService.placeStructure = placeStructure
 BuildService.placePiece = placePiece
