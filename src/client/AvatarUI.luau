@@ -102,13 +102,13 @@ local function refreshHats()
 		local b = hatButtons[hat.id]
 		local icon = HAT_ICONS[hat.id] or "🎩"
 		if wearing == hat.id then
-			b.Text = `{icon}  {hat.name}  ·  Take off`
+			b.Text = `{icon} {hat.name}\nTake off`
 			b.BackgroundColor3 = BLUE
 		elseif owned[hat.id] then
-			b.Text = `{icon}  {hat.name}  ·  Wear`
+			b.Text = `{icon} {hat.name}\nWear`
 			b.BackgroundColor3 = OFF
 		else
-			b.Text = `{icon}  {hat.name}  ·  {hat.price} KTs`
+			b.Text = `{icon} {hat.name}\n{hat.price} KTs`
 			b.BackgroundColor3 = OFF
 		end
 	end
@@ -253,10 +253,21 @@ function AvatarUI.start(options: { onOpen: (() -> ())? }?)
 		call("OwnClothes")
 	end)
 	label("Hats (buy once, keep forever)", panel, 8, 13, true)
+	local hats = Instance.new("Frame")
+	hats.Name = "Hats"
+	hats.LayoutOrder = 9
+	hats.Size = UDim2.fromScale(1, 0)
+	hats.AutomaticSize = Enum.AutomaticSize.Y
+	hats.BackgroundTransparency = 1
+	hats.Parent = panel
+	local hatGrid = Instance.new("UIGridLayout")
+	hatGrid.CellSize = UDim2.new(0.5, -3, 0, 40)
+	hatGrid.CellPadding = UDim2.fromOffset(6, 6)
+	hatGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	hatGrid.Parent = hats
 	for i, hat in SETTINGS.HATS do
-		local b = button(hat.id, "", panel, 8 + i)
-		b.Size = UDim2.new(1, 0, 0, 34)
-		b.TextSize = 15
+		local b = button(hat.id, "", hats, i)
+		b.TextSize = 13
 		b.Activated:Connect(function()
 			if wearing == hat.id then
 				call("TakeOffHat")
