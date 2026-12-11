@@ -20,7 +20,7 @@ local Store = require(script.Parent.Data.Store)
 local WalletService = require(script.Parent.Economy.WalletService)
 
 CityBuilder.build()
-print(`[{Config.GAME_NAME}] City built: {#LandGrid.landBlocks()} blocks of land for sale`)
+print(`[{Config.GAME_NAME}] City built: {#LandGrid.landBlocks()} areas of land for sale`)
 
 Players.PlayerAdded:Connect(function(player)
 	print(`[{Config.GAME_NAME}] {player.Name} joined`)

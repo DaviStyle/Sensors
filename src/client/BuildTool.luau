@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local BuildCatalog = require(ReplicatedStorage.Shared.BuildCatalog)
+local StructureModels = require(ReplicatedStorage.Shared.StructureModels)
 local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
@@ -504,6 +505,57 @@ end
 
 local deleteDesign: (string) -> ()
 
+-- A card with a little 3D picture of the item, turned to show its front and side, and its name.
+local function pictureButton(id: string, name: string, order: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = id
+	button.LayoutOrder = order
+	button.BackgroundColor3 = OFF
+	button.Text = ""
+	button.AutoButtonColor = true
+	button.Parent = choiceGrid
+	addCorner(button, 8)
+
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Picture"
+	view.BackgroundTransparency = 1
+	view.Position = UDim2.fromOffset(2, 2)
+	view.Size = UDim2.new(1, -4, 1, -22)
+	view.Ambient = Color3.fromRGB(170, 170, 180)
+	view.LightColor = Color3.fromRGB(255, 250, 240)
+	view.LightDirection = Vector3.new(-1, -2, -1)
+	view.Parent = button
+
+	local info = BuildCatalog.items[id]
+	local ok, model =
+		pcall(StructureModels.build, id, { color = info.color, trim = info.trim, material = info.material })
+	if ok and model then
+		model.Parent = view
+		local box, size = model:GetBoundingBox()
+		local reach = math.max(size.X, size.Y, size.Z)
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 40
+		local eye = box.Position + Vector3.new(-0.9, 0.7, -1.3).Unit * reach * 1.6
+		camera.CFrame = CFrame.lookAt(eye, box.Position)
+		camera.Parent = view
+		view.CurrentCamera = camera
+	end
+
+	local caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.BackgroundTransparency = 1
+	caption.AnchorPoint = Vector2.new(0, 1)
+	caption.Position = UDim2.new(0, 2, 1, -2)
+	caption.Size = UDim2.new(1, -4, 0, 18)
+	caption.Font = Enum.Font.GothamBold
+	caption.TextSize = 12
+	caption.TextColor3 = Color3.new(1, 1, 1)
+	caption.TextTruncate = Enum.TextTruncate.AtEnd
+	caption.Text = name
+	caption.Parent = button
+	return button
+end
+
 local function fillChoices()
 	for _, button in choiceButtons do
 		button:Destroy()
@@ -536,8 +588,13 @@ local function fillChoices()
 			end
 		end
 	end
+	local withPictures = BuildCatalog.items[ids[1] or ""] ~= nil
+	local grid = choiceGrid:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+	grid.CellSize = if withPictures then UDim2.new(1 / 3, -4, 0, 84) else UDim2.new(1 / 2, -4, 0, 28)
 	for order, id in ids do
-		local button = textButton(id, names[id], choiceGrid, order)
+		local button = if withPictures
+			then pictureButton(id, BuildCatalog.items[id].name, order)
+			else textButton(id, names[id], choiceGrid, order)
 		button.Activated:Connect(function()
 			if tab == "Designs" and mode == "Remove" and id ~= SAVE_AREA then
 				deleteDesign(id)

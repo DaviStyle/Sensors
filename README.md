@@ -29,29 +29,29 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 ## The city
 
-The city is built by code, not by hand, so it can grow block by block. The world is a grid of city blocks with streets between them (7 × 9 blocks for now, about 2,100 × 1,800 studs). Players spawn in the plaza in the middle block. **Every other block is land for sale.** Only the streets, the sidewalks and the plaza can't be bought.
+The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 2,200 × 2,200 studs for now), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought.
 
-- `src/shared/CityLayout.luau` holds the measurements: street width, how big each block is, how many blocks the world has. Change a number (for example `BLOCKS`), press Play, and the city is rebuilt to match.
-- `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and the land inside `Workspace.City` every time the server starts.
+- `src/shared/CityLayout.luau` holds the measurements: how big the world is (`AREAS`), the plaza and its road. Change a number, press Play, and the world is rebuilt to match.
+- `src/server/City/CityBuilder.luau` turns those numbers into the plaza, the ring road, street lights and the land inside `Workspace.City` every time the server starts.
 
 > **Note:** everything inside `Workspace.City` is deleted and rebuilt when the game starts. Put anything you build by hand in a different folder.
 
 ## The screen
 
-All the tools share one toolbar along the bottom of the screen: **Pick land**, **Build** (once you own land), **Businesses** and **My land**. Only one tool is open at a time, and its panel always opens on the right, between the wallet and the toolbar, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
+One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
 ## Land and KTs
 
 The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.
 
-Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares, and players choose a rectangle of any size they like inside a block (between 30 × 30 and 100 × 100 studs for now). When **Pick land** is open, the price map shows on the blocks near you and follows you as you walk, so you can buy land anywhere in the world.
+Land is not cut into fixed plots. All the land is one grid of 10 × 10 stud squares, and players choose a rectangle of any size they like (from 30 × 30 up to 600 × 600 studs in one go, and they can buy more right next to it). When **Buy land** is open, the price map shows near you and follows you as you walk. Standing on land nobody owns shows a small **Free land here · Buy it** button.
 
-- Every square has its own price in KTs. Squares along a street cost more, corners a bit more again, and squares near the spawn plaza cost more the closer they are.
+- Every square has its own price in KTs. Squares facing the ring road cost more, and squares near the spawn plaza cost more the closer they are.
 - The price of an area is all of its squares added up, so bigger and better-placed land costs more.
 
 ### Buying land (the 5-hour bidding)
 
-1. **Mark:** press **Pick land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 5 hours of bidding. Nobody gets a notification: other players only find out if they come across the orange land.
+1. **Mark:** open the menu, press **Buy land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 5 hours of bidding. Nobody gets a notification: other players only find out if they come across the orange land.
 2. **Bid:** anyone else can click the orange land and bid at least 5% more. When someone outbids you, your KTs come straight back. A bid in the last 5 minutes pushes the end back to 5 minutes, so nobody can snipe at the last second.
 3. **Owned:** when time runs out, the top bidder owns the land (it turns blue).
 4. **The 2% reward:** if the first bidder lost, the game owes them **2% of the listed price** (the price before any bidding). A pop-up lets them choose:
@@ -109,20 +109,20 @@ Stand on (or next to) land someone else owns and press **Offer to buy this land*
 | `src/client/LandAccessUI.luau` | The **My land** panel, private walls and the ask/allow pop-ups |
 | `src/server/Economy/WalletService.luau` | Each player's saved KTs |
 | `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
-| `src/client/LandPicker.luau` | The **Pick land** panel |
+| `src/client/LandPicker.luau` | The **Buy land** panel and the "Free land here" button |
 | `src/client/RewardPrompt.luau` | The 2% reward pop-up |
 | `src/client/WalletHud.luau` | The KTs display in the corner |
 | `src/client/Hud.luau` | The shared toolbar, where panels open, and shrinking the screen to fit |
 
 All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
 
-Land is saved under a region and block name (`Genesis-1/0_0`), so every server running a region shares the same land, ready for the world to grow into many regions.
+Land is saved under a region and block name (`Genesis-1/open-1`), so every server running a region shares the same land, ready for the world to grow into many regions.
 
 ## Building
 
-Once you own land, a **Build** button appears. The menu has five tabs:
+Once you own land, **Build** appears in the menu. Each item shows as a card with a little 3D picture. There are five tabs:
 
-- **Buildings:** ready-made small house, shop, office tower, tree and paving.
+- **Buildings:** ready-made house (30 × 30), mansion (40 × 40), shop, apartment block, glass office tower, tree and paving. They come with windows, doors, lamps and gardens, in bright colours you can change.
 - **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
 - **Business:** a ticket booth, shop counter or laptop workbench starts a business (see [Businesses](#businesses)). Rides (Ferris wheel, carousel, slide) make an amusement park better.
 - **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.
@@ -136,7 +136,7 @@ The server checks everything: you can only build inside land you own, ready-made
 | --- | --- |
 | `src/shared/BuildCatalog.luau` | Everything you can build, the colours and materials, and the limits |
 | `src/server/Building/BuildService.luau` | Placing, painting and removing (all checked on the server), and saving |
-| `src/server/Building/StructureModels.luau` | What each building, road piece and scratch piece looks like |
+| `src/shared/StructureModels.luau` | What each building, road piece and scratch piece looks like (shared so the build menu can show 3D pictures) |
 | `src/server/Building/DesignService.luau` | Saving, listing, placing and deleting your own designs |
 | `src/client/BuildTool.luau` | The **Build** menu and the preview |
 

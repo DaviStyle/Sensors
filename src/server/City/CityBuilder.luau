@@ -8,9 +8,9 @@
 	for the city: anything inside Workspace.City is deleted and rebuilt every time.
 	Put things you build by hand in a different folder in Workspace, or they will be lost.
 
-	The world is a grid of blocks with streets between them; the middle block is the spawn plaza
-	and every other block is grass land marked out in 10 x 10 stud squares. Players choose their
-	own rectangle of squares inside a block; see ReplicatedStorage.Shared.LandGrid.
+	The spawn plaza sits in the middle with a ring road around it; everything else is one joined
+	stretch of grass marked out in 10 x 10 stud squares. Players choose their
+	own rectangle of squares anywhere on the grass; see ReplicatedStorage.Shared.LandGrid.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +29,6 @@ local COLORS = {
 	plaza = Color3.fromRGB(205, 190, 165),
 	grass = Color3.fromRGB(106, 150, 80),
 	gridLine = Color3.fromRGB(70, 105, 52),
-	available = Color3.fromRGB(80, 220, 120),
 	pole = Color3.fromRGB(45, 47, 52),
 	lamp = Color3.fromRGB(255, 226, 170),
 	signBoard = Color3.fromRGB(250, 250, 245),
@@ -102,65 +101,36 @@ local function addDashes(parent: Instance, axis: "X" | "Z", from: number, to: nu
 	end
 end
 
--- Streets run along every edge between blocks, and around the outside of the world.
+-- The ring road around the spawn plaza, with a dashed centre line and a zebra crossing on each side.
 local function buildRoads(city: Folder)
 	local roads = makeFolder("Roads", city)
 	local markings = makeFolder("RoadMarkings", city)
 
-	local origin = CityLayout.WORLD_ORIGIN
-	local slot = CityLayout.SLOT_SIZE
-	local world = CityLayout.WORLD_SIZE
+	local plaza = CityLayout.PLAZA_CENTER
+	local outer = CityLayout.AREA_SIZE
 	local width = CityLayout.ROAD_WIDTH
 	local top = CityLayout.ROAD_TOP
-	local minX, maxX = origin.X - width / 2, origin.X + world.X + width / 2
+	local midX, midZ = (outer.X - width) / 2, (outer.Y - width) / 2 -- centre line of each side
 
-	-- Leave the centre line clear where the plaza's zebra crossings go.
-	local plaza = CityLayout.PLAZA_CENTER
-	local function crossingOn(roadAt: number, plazaAt: number, half: number): boolean
-		return math.abs(math.abs(roadAt - plazaAt) - half) < 1
-	end
-
-	-- East-west streets run the full width, including the crossings.
-	local streetZs = {}
-	for i = 0, CityLayout.BLOCKS.Y do
-		local z = origin.Z + i * slot.Y
-		table.insert(streetZs, z)
-		local road = makeSlab(`Street_{i}`, (minX + maxX) / 2, z, maxX - minX, width, top, 1)
-		road.Material = Enum.Material.Asphalt
-		road.Color = COLORS.road
-		road.Parent = roads
-		for j = 0, CityLayout.BLOCKS.X - 1 do
-			local fromX = origin.X + j * slot.X + width / 2
-			local gap = if crossingOn(z, plaza.Z, slot.Y / 2) then plaza.X else nil
-			addDashes(markings, "X", fromX, fromX + slot.X - width, z, gap)
-		end
-	end
-
-	-- North-south avenues are split into pieces between the streets, so they don't overlap.
-	for i = 0, CityLayout.BLOCKS.X do
-		local x = origin.X + i * slot.X
-		for j = 1, #streetZs - 1 do
-			local fromZ, toZ = streetZs[j] + width / 2, streetZs[j + 1] - width / 2
-			local road = makeSlab(`Avenue_{i}_{j}`, x, (fromZ + toZ) / 2, width, toZ - fromZ, top, 1)
+	for _, side in { -1, 1 } do
+		-- North and south sides run the full width; east and west fit between them.
+		local ns = makeSlab(`RingRoad_NS{side}`, plaza.X, plaza.Z + side * midZ, outer.X, width, top, 1)
+		local ew = makeSlab(`RingRoad_EW{side}`, plaza.X + side * midX, plaza.Z, width, outer.Y - width * 2, top, 1)
+		for _, road in { ns, ew } do
 			road.Material = Enum.Material.Asphalt
 			road.Color = COLORS.road
 			road.Parent = roads
-			local gap = if crossingOn(x, plaza.X, slot.X / 2) then plaza.Z else nil
-			addDashes(markings, "Z", fromZ, toZ, x, gap)
 		end
-	end
+		addDashes(markings, "X", plaza.X - midX, plaza.X + midX, plaza.Z + side * midZ, plaza.X)
+		addDashes(markings, "Z", plaza.Z - midZ, plaza.Z + midZ, plaza.X + side * midX, plaza.Z)
 
-	-- Zebra crossings from each side of the spawn plaza over to the land around it.
-	local reachX = CityLayout.SLOT_SIZE.X / 2
-	local reachZ = CityLayout.SLOT_SIZE.Y / 2
-	for _, side in { -1, 1 } do
-		local roadZ = plaza.Z + side * reachZ
+		local roadZ = plaza.Z + side * midZ
 		local stripe = roadZ - width / 2 + 3
 		while stripe <= roadZ + width / 2 - 3 do
 			makeMarking("Crosswalk", plaza.X, stripe, 12, 2, top + 0.06, COLORS.crosswalk).Parent = markings
 			stripe += 4
 		end
-		local roadX = plaza.X + side * reachX
+		local roadX = plaza.X + side * midX
 		stripe = roadX - width / 2 + 3
 		while stripe <= roadX + width / 2 - 3 do
 			makeMarking("Crosswalk", stripe, plaza.Z, 2, 12, top + 0.06, COLORS.crosswalk).Parent = markings
@@ -214,43 +184,25 @@ local function buildStreetLight(parent: Instance, position: Vector3, facing: Vec
 	model.Parent = parent
 end
 
--- A raised concrete pad under every block (what shows around the land is the sidewalk), and the
--- paved spawn plaza in the middle block.
+-- The paved spawn plaza inside the ring road, with street lights at its corners.
 local function buildSidewalksAndPlaza(city: Folder)
 	local walks = makeFolder("Sidewalks", city)
 	local lights = makeFolder("StreetLights", city)
-	local size = CityLayout.BLOCK_SIZE
+	local size = CityLayout.PLAZA_SIZE
 	local base = CityLayout.SIDEWALK_TOP
-	local plazaSlot = CityLayout.PLAZA_SLOT
+	local center = CityLayout.PLAZA_CENTER
 
-	for blockX = 1, CityLayout.BLOCKS.X do
-		for blockZ = 1, CityLayout.BLOCKS.Y do
-			local center = CityLayout.blockCenter(blockX, blockZ)
-			local isPlaza = CityLayout.isPlaza(blockX, blockZ)
-			local pad = makeSlab(
-				if isPlaza then "ArrivalPlaza" else `BlockPad_{blockX}_{blockZ}`,
-				center.X,
-				center.Z,
-				size.X,
-				size.Y,
-				base,
-				base
-			)
-			pad.Material = if isPlaza then Enum.Material.Pavement else Enum.Material.Concrete
-			pad.Color = if isPlaza then COLORS.plaza else COLORS.sidewalk
-			pad.Parent = walks
+	local pad = makeSlab("ArrivalPlaza", center.X, center.Z, size.X, size.Y, base, base)
+	pad.Material = Enum.Material.Pavement
+	pad.Color = COLORS.plaza
+	pad.Parent = walks
 
-			-- Street lights at the corners of the plaza and the blocks around it (lights are
-			-- costly, so the far blocks go without).
-			local near = math.abs(blockX - plazaSlot.X) <= 1 and math.abs(blockZ - plazaSlot.Y) <= 1
-			if near then
-				local halfX, halfZ = size.X / 2 - 3, size.Y / 2 - 3
-				for _, corner in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
-					local position = Vector3.new(center.X + corner.X * halfX, base, center.Z + corner.Y * halfZ)
-					buildStreetLight(lights, position, Vector3.new(0, 0, corner.Y))
-				end
-			end
-		end
+	local halfX, halfZ = size.X / 2 - 3, size.Y / 2 - 3
+	for _, corner in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+		local position = Vector3.new(center.X + corner.X * halfX, base, center.Z + corner.Y * halfZ)
+		buildStreetLight(lights, position, Vector3.new(0, 0, corner.Y))
+		local sideways = Vector3.new(center.X + corner.X * halfX, base, center.Z + corner.Y * (halfZ - 30))
+		buildStreetLight(lights, sideways, Vector3.new(corner.X, 0, 0))
 	end
 end
 
@@ -311,13 +263,12 @@ local function buildSign(parent: Instance, name: string, position: Vector3, faci
 	model.Parent = parent
 end
 
--- Every block of land: grass marked out in 10 x 10 squares, with a glowing green edge that means
--- "for sale". The blocks next to the plaza get "Land for sale" signs facing it.
+-- All the land: one joined stretch of grass marked out in 10 x 10 squares, drawn area by area.
+-- "Land for sale" signs stand just outside the ring road, facing the plaza.
 local function buildLand(city: Folder)
 	local land = makeFolder("Land", city)
 	local grounds = makeFolder("Ground", land)
 	local lines = makeFolder("GridLines", land)
-	local border = makeFolder("Border", land)
 	local signs = makeFolder("Signs", land)
 	local cell = LandGrid.CELL_SIZE
 	local top = LandGrid.TOP
@@ -326,56 +277,40 @@ local function buildLand(city: Folder)
 	local minSide = Config.Land.MIN_SQUARES_PER_SIDE * cell
 	local signLines = {
 		{ "LAND FOR SALE", 0.26, Color3.fromRGB(30, 150, 70) },
-		{ "Every block is for sale", 0.2, Color3.fromRGB(30, 30, 35) },
+		{ "All the grass is for sale", 0.2, Color3.fromRGB(30, 30, 35) },
 		{ `From {LandGrid.formatKTs(cheapest)} per 10 x 10 square`, 0.16, Color3.fromRGB(30, 30, 35) },
 		{ `Smallest area: {minSide} x {minSide} studs`, 0.13, Color3.fromRGB(100, 100, 105) },
-		{ "Press 'Pick land' to see prices", 0.13, Color3.fromRGB(100, 100, 105) },
+		{ "Open the menu, then Buy land", 0.13, Color3.fromRGB(100, 100, 105) },
 	}
-	local plazaSlot = CityLayout.PLAZA_SLOT
 
-	for _, block in LandGrid.landBlocks() do
-		local center, size = LandGrid.selectionBounds(block.land)
+	for _, area in LandGrid.landBlocks() do
+		local center, size = LandGrid.selectionBounds(area.land)
 		local corner = center - Vector3.new(size.X / 2, 0, size.Y / 2)
-		local ground =
-			makeSlab(`LandGround_{block.blockX}_{block.blockZ}`, center.X, center.Z, size.X, size.Y, top, 0.4)
+		local ground = makeSlab(`LandGround_{area.blockX}_{area.blockZ}`, center.X, center.Z, size.X, size.Y, top, 0.4)
 		ground.Material = Enum.Material.Grass
 		ground.Color = COLORS.grass
 		ground.Parent = grounds
 
-		for i = 1, CityLayout.BLOCK_CELLS.X - 1 do
+		-- Grid lines on the west and north edge of every square (the next area draws its own).
+		for i = 0, CityLayout.AREA_CELLS.X - 1 do
 			makeMarking("GridLine", corner.X + i * cell, center.Z, 0.4, size.Y, top + 0.02, COLORS.gridLine).Parent =
 				lines
 		end
-		for i = 1, CityLayout.BLOCK_CELLS.Y - 1 do
+		for i = 0, CityLayout.AREA_CELLS.Y - 1 do
 			makeMarking("GridLine", center.X, corner.Z + i * cell, size.X, 0.4, top + 0.02, COLORS.gridLine).Parent =
 				lines
 		end
+	end
 
-		local edge = 0.6
-		for _, piece in
-			{
-				{ center.X, corner.Z + edge / 2, size.X, edge },
-				{ center.X, corner.Z + size.Y - edge / 2, size.X, edge },
-				{ corner.X + edge / 2, center.Z, edge, size.Y - edge * 2 },
-				{ corner.X + size.X - edge / 2, center.Z, edge, size.Y - edge * 2 },
-			}
-		do
-			local line = makeMarking("Edge", piece[1], piece[2], piece[3], piece[4], top + 0.1, COLORS.available)
-			line.Material = Enum.Material.Neon
-			line.Parent = border
-		end
-
-		-- A sign on the edge facing the plaza, for the four blocks right next to it.
-		local dx, dz = plazaSlot.X - block.blockX, plazaSlot.Y - block.blockZ
-		if math.abs(dx) + math.abs(dz) == 1 then
-			local facing = Vector3.new(dx, 0, dz)
-			for _, along in { -1, 1 } do
-				local sideways = Vector3.new(dz, 0, dx) * along
-				local position = center
-					+ facing * ((if dx ~= 0 then size.X else size.Y) / 2 - 3)
-					+ sideways * ((if dx ~= 0 then size.Y else size.X) / 4)
-				buildSign(signs, "LandSign", Vector3.new(position.X, top, position.Z), facing, signLines)
-			end
+	-- Two signs on each side of the spawn, just past the ring road, facing the plaza.
+	local plaza = CityLayout.PLAZA_CENTER
+	local reach = CityLayout.AREA_SIZE / 2 + Vector2.new(4, 4)
+	for _, direction in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		local out = if direction.X ~= 0 then reach.X else reach.Y
+		local sideways = Vector3.new(direction.Z, 0, direction.X)
+		for _, along in { -1, 1 } do
+			local position = plaza + direction * out + sideways * along * 45
+			buildSign(signs, "LandSign", Vector3.new(position.X, top, position.Z), -direction, signLines)
 		end
 	end
 end

@@ -52,6 +52,12 @@ BuildCatalog.COLORS = {
 	{ name = "Grey", color = Color3.fromRGB(140, 142, 150) },
 	{ name = "Dark", color = Color3.fromRGB(50, 52, 60) },
 	{ name = "Brown", color = Color3.fromRGB(110, 75, 50) },
+	{ name = "Sky blue", color = Color3.fromRGB(120, 180, 235) },
+	{ name = "Mint", color = Color3.fromRGB(140, 215, 175) },
+	{ name = "Pink", color = Color3.fromRGB(240, 150, 175) },
+	{ name = "Cream", color = Color3.fromRGB(250, 235, 205) },
+	{ name = "Navy", color = Color3.fromRGB(40, 60, 115) },
+	{ name = "Terracotta", color = Color3.fromRGB(205, 105, 70) },
 }
 
 BuildCatalog.MATERIALS = {
@@ -88,10 +94,12 @@ end
 
 BuildCatalog.items = {
 	-- Buildings
-	House = item("House", "Small house", "Buildings", 2, 2, 14, 2, 3, 2),
-	Shop = item("Shop", "Shop", "Buildings", 3, 2, 12, 1, 4, 3),
-	Tower = item("Tower", "Office tower", "Buildings", 2, 2, 48, 8, 1, 1),
-	Tree = item("Tree", "Tree", "Buildings", 1, 1, 13, 6, 12, 1),
+	House = item("House", "House", "Buildings", 3, 3, 21, 16, 18, 1),
+	Mansion = item("Mansion", "Mansion", "Buildings", 4, 4, 26, 16, 17, 1),
+	Shop = item("Shop", "Shop", "Buildings", 3, 2, 14, 13, 3, 1),
+	Apartment = item("Apartment", "Apartments", "Buildings", 3, 3, 48, 18, 1, 2),
+	Tower = item("Tower", "Office tower", "Buildings", 3, 3, 81, 13, 17, 1),
+	Tree = item("Tree", "Tree", "Buildings", 1, 1, 15, 6, 12, 1),
 	Paving = item("Paving", "Paving", "Buildings", 1, 1, 0.4, 10, 10, 3),
 	-- Roads and the like
 	Road = item("Road", "Road", "Roads", 1, 1, 0.4, 11, 5, 1),
@@ -111,7 +119,7 @@ BuildCatalog.items = {
 
 -- The order buttons appear in, per tab
 BuildCatalog.CATEGORIES = {
-	{ name = "Buildings", items = { "House", "Shop", "Tower", "Tree", "Paving" } },
+	{ name = "Buildings", items = { "House", "Mansion", "Shop", "Apartment", "Tower", "Tree", "Paving" } },
 	{ name = "Roads", items = { "Road", "Crossing", "Sidewalk", "StreetLight", "Fence", "Bench" } },
 	{
 		name = "Business",

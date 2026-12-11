@@ -88,7 +88,7 @@ end
 local function setMenuOpen(open: boolean)
 	if dropdown and menuButton then
 		dropdown.Visible = open
-		menuButton.Text = if activeClose then "✕  Close" elseif open then "✕  Menu" else "☰  Menu"
+		menuButton.Text = if activeClose then "Close" elseif open then "Hide" else "Menu"
 	end
 end
 
@@ -114,8 +114,22 @@ local function getDropdown(): Frame
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 17
 	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Text = "☰  Menu"
+	button.Text = "Menu"
 	button.Parent = gui
+	local textPad = Instance.new("UIPadding")
+	textPad.PaddingLeft = UDim.new(0, 22)
+	textPad.Parent = button
+	-- Three little bars, the usual "menu" sign
+	for i = 0, 2 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar"
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = Color3.new(1, 1, 1)
+		bar.AnchorPoint = Vector2.new(0, 0.5)
+		bar.Position = UDim2.new(0, 2, 0.5, (i - 1) * 6)
+		bar.Size = UDim2.fromOffset(16, 2)
+		bar.Parent = button
+	end
 	corner(button, BAR_HEIGHT // 2)
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -226,8 +240,9 @@ function Hud.menuItem(button: TextButton, order: number, icon: string, hint: str
 	button.Parent = getDropdown()
 end
 
+-- True while a tool is open or the menu list is showing (pop-ups stay out of the way then).
 function Hud.isToolOpen(): boolean
-	return activeClose ~= nil
+	return activeClose ~= nil or (dropdown ~= nil and dropdown.Visible)
 end
 
 -- Tools call this when they open or close, so the menu button can turn into "Close".

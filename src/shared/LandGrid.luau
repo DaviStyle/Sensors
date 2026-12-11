@@ -1,16 +1,18 @@
 --[[
 	LandGrid
-	All the land in the world is one big grid of 10 x 10 stud squares. Players pick a rectangle
-	of squares of whatever size they like inside one block, and its price is the sum of the squares
-	inside it. Lives in ReplicatedStorage.Shared.LandGrid, so the server and players' devices agree.
+	All the land in the world is one big grid of 10 x 10 stud squares, joined together with no
+	streets in between: players buy rectangles of any size and design their own roads. Lives in
+	ReplicatedStorage.Shared.LandGrid, so the server and players' devices agree.
 
 	Squares are numbered from 1 at the world's north-west corner: x goes west to east, z goes north
-	to south. Squares under streets, sidewalks and the spawn plaza are not land (isLand is false),
-	so they can never be bought.
+	to south. Only the spawn area (the plaza and the ring road around it) is not land, so it can
+	never be bought.
+
+	For drawing, the land is cut into "areas" the size of CityLayout.AREA_CELLS. Areas are only a
+	way to draw and colour the land in pieces: a player's land can cross from one area into the next.
 
 	A square's price depends on where it is:
-		- squares along a street cost more (STREET_FRONT_BONUS)
-		- corner squares cost a bit more again (CORNER_BONUS)
+		- squares facing the ring road around the spawn cost more (STREET_FRONT_BONUS)
 		- squares near the spawn plaza cost more, fading with distance (PLAZA_BONUS_*)
 	All the numbers live in Config.Land.
 ]]
@@ -30,14 +32,10 @@ export type Selection = {
 }
 
 local CELL = CityLayout.LAND_CELL_SIZE
-local SLOT_CELLS_X = CityLayout.SLOT_SIZE.X // CELL
-local SLOT_CELLS_Z = CityLayout.SLOT_SIZE.Y // CELL
--- Squares from a slot's edge to its first square of land: half a street, then the sidewalk.
-local LAND_START = (CityLayout.ROAD_WIDTH / 2 + CityLayout.SIDEWALK_WIDTH) // CELL + 1
-local BLOCK_CELLS_X = CityLayout.BLOCK_CELLS.X
-local BLOCK_CELLS_Z = CityLayout.BLOCK_CELLS.Y
-local CELLS_X = CityLayout.BLOCKS.X * SLOT_CELLS_X
-local CELLS_Z = CityLayout.BLOCKS.Y * SLOT_CELLS_Z
+local AREA_X = CityLayout.AREA_CELLS.X
+local AREA_Z = CityLayout.AREA_CELLS.Y
+local CELLS_X = CityLayout.AREAS.X * AREA_X
+local CELLS_Z = CityLayout.AREAS.Y * AREA_Z
 local TOP = CityLayout.LAND_TOP
 
 LandGrid.CELL_SIZE = CELL
@@ -48,6 +46,15 @@ LandGrid.TOP = TOP
 -- North-west corner of the world, at the height of the land's top surface
 local ORIGIN = Vector3.new(CityLayout.WORLD_ORIGIN.X, TOP, CityLayout.WORLD_ORIGIN.Z)
 LandGrid.ORIGIN = ORIGIN
+
+-- The spawn area (plaza plus its ring road), in squares. Nothing here can be bought.
+local SPAWN: Selection = {
+	minX = (CityLayout.PLAZA_AREA.X - 1) * AREA_X + 1,
+	minZ = (CityLayout.PLAZA_AREA.Y - 1) * AREA_Z + 1,
+	maxX = CityLayout.PLAZA_AREA.X * AREA_X,
+	maxZ = CityLayout.PLAZA_AREA.Y * AREA_Z,
+}
+LandGrid.SPAWN = table.freeze(SPAWN)
 
 function LandGrid.cellCenter(cellX: number, cellZ: number): Vector3
 	return ORIGIN + Vector3.new((cellX - 0.5) * CELL, 0, (cellZ - 0.5) * CELL)
@@ -67,43 +74,29 @@ function LandGrid.worldToCell(position: Vector3, clamp: boolean?): (number?, num
 	return cellX, cellZ
 end
 
--- The block a square is in, and where it sits inside that block's land (1 = first row of land;
--- 0 or less, or past the end, means it's under the sidewalk or street).
-function LandGrid.blockOf(cellX: number, cellZ: number): (number, number, number, number)
-	local blockX = (cellX - 1) // SLOT_CELLS_X + 1
-	local blockZ = (cellZ - 1) // SLOT_CELLS_Z + 1
-	local localX = (cellX - 1) % SLOT_CELLS_X + 1 - LAND_START + 1
-	local localZ = (cellZ - 1) % SLOT_CELLS_Z + 1 - LAND_START + 1
-	return blockX, blockZ, localX, localZ
+local function inSpawn(cellX: number, cellZ: number): boolean
+	return cellX >= SPAWN.minX and cellX <= SPAWN.maxX and cellZ >= SPAWN.minZ and cellZ <= SPAWN.maxZ
 end
 
--- Can this square be bought? (Not a street, sidewalk or the plaza, and inside the world.)
+-- Can this square be bought? (Inside the world and not in the spawn area.)
 function LandGrid.isLand(cellX: number, cellZ: number): boolean
-	if cellX < 1 or cellX > CELLS_X or cellZ < 1 or cellZ > CELLS_Z then
-		return false
-	end
-	local blockX, blockZ, localX, localZ = LandGrid.blockOf(cellX, cellZ)
-	return localX >= 1
-		and localX <= BLOCK_CELLS_X
-		and localZ >= 1
-		and localZ <= BLOCK_CELLS_Z
-		and not CityLayout.isPlaza(blockX, blockZ)
+	return cellX >= 1 and cellX <= CELLS_X and cellZ >= 1 and cellZ <= CELLS_Z and not inSpawn(cellX, cellZ)
 end
 
--- All the land squares of one block, as a selection.
-function LandGrid.blockLand(blockX: number, blockZ: number): Selection
-	local minX = (blockX - 1) * SLOT_CELLS_X + LAND_START
-	local minZ = (blockZ - 1) * SLOT_CELLS_Z + LAND_START
-	return { minX = minX, minZ = minZ, maxX = minX + BLOCK_CELLS_X - 1, maxZ = minZ + BLOCK_CELLS_Z - 1 }
+-- All the squares of one drawing area, as a selection.
+function LandGrid.blockLand(areaX: number, areaZ: number): Selection
+	local minX = (areaX - 1) * AREA_X + 1
+	local minZ = (areaZ - 1) * AREA_Z + 1
+	return { minX = minX, minZ = minZ, maxX = minX + AREA_X - 1, maxZ = minZ + AREA_Z - 1 }
 end
 
--- Every block of land in the world: { blockX, blockZ, land }
+-- Every area of land in the world (all but the spawn): { blockX, blockZ, land }
 function LandGrid.landBlocks(): { { blockX: number, blockZ: number, land: Selection } }
 	local list = {}
-	for blockX = 1, CityLayout.BLOCKS.X do
-		for blockZ = 1, CityLayout.BLOCKS.Y do
-			if not CityLayout.isPlaza(blockX, blockZ) then
-				table.insert(list, { blockX = blockX, blockZ = blockZ, land = LandGrid.blockLand(blockX, blockZ) })
+	for areaX = 1, CityLayout.AREAS.X do
+		for areaZ = 1, CityLayout.AREAS.Y do
+			if not CityLayout.isPlaza(areaX, areaZ) then
+				table.insert(list, { blockX = areaX, blockZ = areaZ, land = LandGrid.blockLand(areaX, areaZ) })
 			end
 		end
 	end
@@ -114,14 +107,11 @@ local function computeCellPrice(cellX: number, cellZ: number): number
 	local land = Config.Land
 	local multiplier = 1
 
-	local _, _, localX, localZ = LandGrid.blockOf(cellX, cellZ)
-	local onStreetX = localX == 1 or localX == BLOCK_CELLS_X
-	local onStreetZ = localZ == 1 or localZ == BLOCK_CELLS_Z
-	if onStreetX or onStreetZ then
+	-- Facing the ring road around the spawn
+	local besideX = (cellX == SPAWN.minX - 1 or cellX == SPAWN.maxX + 1) and cellZ >= SPAWN.minZ and cellZ <= SPAWN.maxZ
+	local besideZ = (cellZ == SPAWN.minZ - 1 or cellZ == SPAWN.maxZ + 1) and cellX >= SPAWN.minX and cellX <= SPAWN.maxX
+	if besideX or besideZ then
 		multiplier *= land.STREET_FRONT_BONUS
-	end
-	if onStreetX and onStreetZ then
-		multiplier *= land.CORNER_BONUS
 	end
 
 	local offset = LandGrid.cellCenter(cellX, cellZ) - CityLayout.PLAZA_CENTER
@@ -187,16 +177,12 @@ function LandGrid.validateSelection(selection: Selection): (boolean, string?)
 	if selection.minX < 1 or selection.minZ < 1 or selection.maxX > CELLS_X or selection.maxZ > CELLS_Z then
 		return false, "That goes off the edge of the world."
 	end
-	-- Both corners on land in the same block means the whole rectangle is land.
-	local blockA, blockAZ = LandGrid.blockOf(selection.minX, selection.minZ)
-	local blockB, blockBZ = LandGrid.blockOf(selection.maxX, selection.maxZ)
-	if
-		not LandGrid.isLand(selection.minX, selection.minZ)
-		or not LandGrid.isLand(selection.maxX, selection.maxZ)
-		or blockA ~= blockB
-		or blockAZ ~= blockBZ
-	then
-		return false, "Pick land inside one block. Streets, sidewalks and the plaza can't be bought."
+	local touchesSpawn = selection.minX <= SPAWN.maxX
+		and SPAWN.minX <= selection.maxX
+		and selection.minZ <= SPAWN.maxZ
+		and SPAWN.minZ <= selection.maxZ
+	if touchesSpawn then
+		return false, "The spawn plaza and the road around it can't be bought."
 	end
 	local squaresX, squaresZ = LandGrid.selectionSquares(selection)
 	local smallest, largest = land.MIN_SQUARES_PER_SIDE, land.MAX_SQUARES_PER_SIDE

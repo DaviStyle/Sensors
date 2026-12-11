@@ -245,7 +245,7 @@ end
 
 -- Coloured squares laid over the free land, only on this player's screen. The world is big, so
 -- only the blocks near you get squares; they follow you as you walk.
-local PRICE_MAP_REACH = 220 -- studs from you to a block's edge for its squares to show
+local PRICE_MAP_REACH = 110 -- studs from you to an area's edge for its squares to show
 local blockSquares: { [string]: { folder: Folder, land: LandGrid.Selection } } = {}
 
 local function squaresFor(block: { blockX: number, blockZ: number, land: LandGrid.Selection }): Folder
@@ -597,7 +597,7 @@ function LandPicker.start(options: { onOpen: (() -> ())? }?)
 		if not LandGrid.isLand(cellX, cellZ) and not claimModelAt(cellX, cellZ) then
 			sizeLabel.Text = "That's a street or the plaza"
 			priceLabel.Text = ""
-			setStatus("Streets, sidewalks and the plaza can't be bought. Drag across the grass.", BAD_TEXT)
+			setStatus("The spawn plaza and its road can't be bought. Drag across the grass.", BAD_TEXT)
 			return
 		end
 		local claim = claimModelAt(cellX, cellZ)

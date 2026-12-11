@@ -31,7 +31,7 @@ local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 local CrossServer = require(script.Parent.Parent.Data.CrossServer)
 local Store = require(script.Parent.Parent.Data.Store)
 local LandService = require(script.Parent.Parent.Land.LandService)
-local StructureModels = require(script.Parent.StructureModels)
+local StructureModels = require(ReplicatedStorage.Shared.StructureModels)
 
 local BuildService = {}
 
