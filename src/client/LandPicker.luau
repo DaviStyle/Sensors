@@ -45,6 +45,7 @@ local onOpen: (() -> ())? = nil -- lets Main close other tools when this one ope
 
 local gui: ScreenGui
 local pickButton: TextButton
+local hereButton: TextButton -- "Free land here" while you stand on land nobody owns
 local panel: Frame
 local sizeLabel: TextLabel
 local priceLabel: TextLabel
@@ -93,10 +94,24 @@ local function buildGui()
 	pickButton.Font = Enum.Font.GothamBold
 	pickButton.TextScaled = true
 	pickButton.TextColor3 = Color3.new(1, 1, 1)
-	pickButton.Text = "Pick land"
+	pickButton.Text = "Buy land"
 	pickButton.Parent = gui
 	addCorner(pickButton, 12)
-	Hud.toolbarButton(pickButton, 1)
+	Hud.menuItem(pickButton, 1, "🗺️", "See prices, mark land, bid")
+
+	hereButton = Instance.new("TextButton")
+	hereButton.Name = "FreeLandHere"
+	hereButton.AnchorPoint = Vector2.new(0.5, 1)
+	hereButton.Position = UDim2.new(0.5, 0, 1, -Hud.PROMPT_BOTTOM)
+	hereButton.Size = UDim2.fromOffset(250, 38)
+	hereButton.BackgroundColor3 = ACTION_ON
+	hereButton.Font = Enum.Font.GothamBold
+	hereButton.TextSize = 16
+	hereButton.TextColor3 = Color3.new(1, 1, 1)
+	hereButton.Text = "🏷️  Free land here · Buy it"
+	hereButton.Visible = false
+	hereButton.Parent = gui
+	addCorner(hereButton, 19)
 
 	panel = Instance.new("Frame")
 	panel.Name = "InfoPanel"
@@ -461,8 +476,9 @@ local function setOpen(open: boolean)
 	isOpen = open
 	isDragging = false
 	panel.Visible = open
-	pickButton.Text = if open then "Done" else "Pick land"
-	pickButton.BackgroundColor3 = if open then ACTION_OFF else ACTION_ON
+	Hud.setToolOpen(pickButton, open, function()
+		setOpen(false)
+	end)
 
 	if open then
 		if not priceMap then
@@ -536,6 +552,27 @@ function LandPicker.start(options: { onOpen: (() -> ())? }?)
 
 	pickButton.Activated:Connect(function()
 		setOpen(not isOpen)
+	end)
+	hereButton.Activated:Connect(function()
+		setOpen(true)
+	end)
+
+	-- "Free land here" shows only while you stand on land nobody has marked or bought.
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local free = false
+			if root and not Hud.isToolOpen() then
+				local cellX, cellZ = LandGrid.worldToCell(root.Position)
+				free = cellX ~= nil
+					and cellZ ~= nil
+					and LandGrid.isLand(cellX, cellZ)
+					and claimModelAt(cellX, cellZ) == nil
+			end
+			hereButton.Visible = free
+		end
 	end)
 	actionButton.Activated:Connect(onAction)
 

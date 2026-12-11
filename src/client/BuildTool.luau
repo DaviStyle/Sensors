@@ -594,8 +594,9 @@ local function setOpen(open: boolean)
 	isOpen = open
 	showOwnLabels(not open)
 	panel.Visible = open
-	buildButton.Text = if open then "Done" else "Build"
-	buildButton.BackgroundColor3 = if open then OFF else ON
+	Hud.setToolOpen(buildButton, open, function()
+		setOpen(false)
+	end)
 	choose(nil)
 end
 
@@ -727,7 +728,7 @@ local function buildGui()
 	buildButton = textButton("BuildButton", "Build", gui)
 	buildButton.BackgroundColor3 = ON
 	buildButton.Visible = false
-	Hud.toolbarButton(buildButton, 2)
+	Hud.menuItem(buildButton, 2, "🔨", "Houses, roads, businesses, your designs")
 
 	-- On the right, clear of the chat window (top left) and the wallet (top right). It scrolls
 	-- when the screen is short.

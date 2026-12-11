@@ -653,8 +653,9 @@ local function setOpen(open: boolean)
 	end
 	isOpen = open
 	panel.Visible = open
-	accessButton.Text = if open then "Done" else "My land"
-	accessButton.BackgroundColor3 = if open then OFF else BLUE
+	Hud.setToolOpen(accessButton, open, function()
+		setOpen(false)
+	end)
 	markingSpot = false
 	dragStart = nil
 	spotPreview.Parent = nil
@@ -773,7 +774,7 @@ local function buildGui()
 
 	accessButton = makeButton("AccessButton", "My land", gui, BLUE)
 	accessButton.Visible = false
-	Hud.toolbarButton(accessButton, 4)
+	Hud.menuItem(accessButton, 4, "🏡", "Who can come in, spots, offers")
 
 	-- Bottom right, where the Build menu goes, so the chat window never covers it. Scrolls when
 	-- the screen is short.

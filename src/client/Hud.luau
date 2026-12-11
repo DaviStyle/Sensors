@@ -3,10 +3,10 @@
 	Shared screen layout, so the tools never sit on top of each other. Lives in
 	StarterPlayer.StarterPlayerScripts.Client.Hud.
 
-	- One toolbar along the bottom of the screen holds every tool's main button (Pick land, Build,
-	  Businesses, My land), all the same size, side by side.
+	- One small "Menu" button at the bottom middle opens a list of every tool (Buy land, Build,
+	  Businesses, My land). While a tool is open, the same button closes it.
 	- Every tool's panel opens in the same place: on the right, between the wallet (top right) and
-	  the toolbar. Only one tool is open at a time, so panels never overlap.
+	  the menu button. Only one tool is open at a time, so panels never overlap.
 	- Everything shrinks on small screens (phones, or a small Studio window) with a UIScale.
 ]]
 
@@ -15,7 +15,7 @@ local Players = game:GetService("Players")
 local Hud = {}
 
 local BAR_HEIGHT = 42
-local BAR_GAP = 10 -- from the bottom of the screen to the toolbar
+local BAR_GAP = 10 -- from the bottom of the screen to the menu button
 local PANEL_TOP = 84 -- panels start below the wallet
 local PANEL_MAX_HEIGHT = 470
 
@@ -24,10 +24,9 @@ local DESIGN_WIDTH = 1000
 local DESIGN_HEIGHT = 620
 local SMALLEST_SCALE = 0.6
 
-Hud.PANEL_BOTTOM = BAR_GAP + BAR_HEIGHT + 12 -- panels end just above the toolbar
-Hud.PROMPT_BOTTOM = Hud.PANEL_BOTTOM + 4 -- buttons like "Ask to enter" sit just above the toolbar
+Hud.PANEL_BOTTOM = BAR_GAP + BAR_HEIGHT + 12 -- panels end just above the menu button
+Hud.PROMPT_BOTTOM = Hud.PANEL_BOTTOM + 4 -- buttons like "Ask to enter" sit just above it
 
-local toolbar: Frame? = nil
 local scales: { UIScale } = {}
 
 local function scaleNow(): number
@@ -70,58 +69,178 @@ function Hud.scale(gui: ScreenGui)
 	watchScreen()
 end
 
-local function getToolbar(): Frame
-	if toolbar then
-		return toolbar
+local PANEL_COLOR = Color3.fromRGB(25, 28, 34)
+local ROW_COLOR = Color3.fromRGB(40, 44, 54)
+local ROW_OPEN = Color3.fromRGB(60, 66, 82)
+local DIM_TEXT = Color3.fromRGB(170, 178, 190)
+
+local menuButton: TextButton? = nil
+local dropdown: Frame? = nil
+local activeButton: TextButton? = nil
+local activeClose: (() -> ())? = nil
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function setMenuOpen(open: boolean)
+	if dropdown and menuButton then
+		dropdown.Visible = open
+		menuButton.Text = if activeClose then "✕  Close" elseif open then "✕  Menu" else "☰  Menu"
+	end
+end
+
+-- The one small button at the bottom middle, and the list it opens.
+local function getDropdown(): Frame
+	if dropdown then
+		return dropdown
 	end
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "Toolbar"
+	gui.Name = "Menu"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 2 -- under every panel and pop-up
+	gui.DisplayOrder = 3
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	Hud.scale(gui)
 
-	local bar = Instance.new("Frame")
-	bar.Name = "Bar"
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -BAR_GAP)
-	bar.Size = UDim2.fromOffset(0, BAR_HEIGHT)
-	bar.AutomaticSize = Enum.AutomaticSize.X
-	bar.BackgroundTransparency = 1
-	bar.Parent = gui
+	local button = Instance.new("TextButton")
+	button.Name = "MenuButton"
+	button.AnchorPoint = Vector2.new(0.5, 1)
+	button.Position = UDim2.new(0.5, 0, 1, -BAR_GAP)
+	button.Size = UDim2.fromOffset(124, BAR_HEIGHT)
+	button.BackgroundColor3 = PANEL_COLOR
+	button.BackgroundTransparency = 0.1
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 17
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Text = "☰  Menu"
+	button.Parent = gui
+	corner(button, BAR_HEIGHT // 2)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Transparency = 0.75
+	stroke.Parent = button
+	menuButton = button
+
+	local list = Instance.new("Frame")
+	list.Name = "Dropdown"
+	list.AnchorPoint = Vector2.new(0.5, 1)
+	list.Position = UDim2.new(0.5, 0, 1, -(BAR_GAP + BAR_HEIGHT + 8))
+	list.Size = UDim2.fromOffset(250, 0)
+	list.AutomaticSize = Enum.AutomaticSize.Y
+	list.BackgroundColor3 = PANEL_COLOR
+	list.BackgroundTransparency = 0.05
+	list.Visible = false
+	list.Parent = gui
+	corner(list, 14)
+	local padding = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(padding :: any)[side] = UDim.new(0, 8)
+	end
+	padding.Parent = list
 	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
-	layout.Parent = bar
-	toolbar = bar
-	return bar
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = list
+	dropdown = list
+
+	button.Activated:Connect(function()
+		local close = activeClose
+		if close then
+			close()
+		else
+			setMenuOpen(not list.Visible)
+		end
+	end)
+	return list
 end
 
--- Put a tool's main button on the toolbar. `order` sets its place, left to right.
-function Hud.toolbarButton(button: TextButton, order: number)
+--[[
+	Put a tool's main button in the menu, as a row with an icon, a name and a short hint.
+	`order` sets its place, top to bottom. The tool still listens to the button's Activated, and
+	still decides when the row shows (button.Visible).
+]]
+function Hud.menuItem(button: TextButton, order: number, icon: string, hint: string)
+	local accent = button.BackgroundColor3
+	local title = button.Text
 	button.LayoutOrder = order
 	button.AnchorPoint = Vector2.zero
 	button.Position = UDim2.new()
-	button.Size = UDim2.new(0, 124, 1, 0)
+	button.Size = UDim2.new(1, 0, 0, 48)
+	button.BackgroundColor3 = ROW_COLOR
 	button.TextScaled = false
-	button.TextSize = 17
-	button.TextWrapped = false
+	button.Text = ""
 	for _, child in button:GetChildren() do
-		if child:IsA("UIPadding") then
+		if child:IsA("UIPadding") or child:IsA("UIStroke") then
 			child:Destroy()
 		elseif child:IsA("UICorner") then
 			child.CornerRadius = UDim.new(0, 10)
 		end
 	end
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.fromRGB(20, 22, 26)
-	stroke.Transparency = 0.4
-	stroke.Thickness = 1.5
-	stroke.Parent = button
-	button.Parent = getToolbar()
+	if not button:FindFirstChildOfClass("UICorner") then
+		corner(button, 10)
+	end
+
+	local badge = Instance.new("TextLabel")
+	badge.Name = "Icon"
+	badge.AnchorPoint = Vector2.new(0, 0.5)
+	badge.Position = UDim2.new(0, 8, 0.5, 0)
+	badge.Size = UDim2.fromOffset(34, 34)
+	badge.BackgroundColor3 = accent
+	badge.Font = Enum.Font.GothamBold
+	badge.TextSize = 18
+	badge.Text = icon
+	badge.Parent = button
+	corner(badge, 17)
+
+	local name = Instance.new("TextLabel")
+	name.Name = "Title"
+	name.BackgroundTransparency = 1
+	name.Position = UDim2.fromOffset(52, 6)
+	name.Size = UDim2.new(1, -60, 0, 20)
+	name.Font = Enum.Font.GothamBold
+	name.TextSize = 16
+	name.TextColor3 = Color3.new(1, 1, 1)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.Text = title
+	name.Parent = button
+
+	local small = Instance.new("TextLabel")
+	small.Name = "Hint"
+	small.BackgroundTransparency = 1
+	small.Position = UDim2.fromOffset(52, 26)
+	small.Size = UDim2.new(1, -60, 0, 16)
+	small.Font = Enum.Font.Gotham
+	small.TextSize = 12
+	small.TextColor3 = DIM_TEXT
+	small.TextXAlignment = Enum.TextXAlignment.Left
+	small.TextTruncate = Enum.TextTruncate.AtEnd
+	small.Text = hint
+	small.Parent = button
+
+	button.Activated:Connect(function()
+		setMenuOpen(false)
+	end)
+	button.Parent = getDropdown()
+end
+
+function Hud.isToolOpen(): boolean
+	return activeClose ~= nil
+end
+
+-- Tools call this when they open or close, so the menu button can turn into "Close".
+function Hud.setToolOpen(button: TextButton, open: boolean, close: () -> ())
+	if open then
+		activeButton = button
+		activeClose = close
+	elseif activeButton == button then
+		activeButton = nil
+		activeClose = nil
+	end
+	button.BackgroundColor3 = if open then ROW_OPEN else ROW_COLOR
+	setMenuOpen(false)
 end
 
 -- Open a tool's panel in the shared spot on the right. `width` in pixels (before scaling).

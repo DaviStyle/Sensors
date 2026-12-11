@@ -374,7 +374,9 @@ local function setOpen(open: boolean)
 	end
 	isOpen = open
 	panel.Visible = open
-	openButton.Text = if open then "Done" else "Businesses"
+	Hud.setToolOpen(openButton, open, function()
+		setOpen(false)
+	end)
 	setStatus("")
 	BusinessUI.refresh()
 end
@@ -394,7 +396,7 @@ local function buildGui()
 	Hud.scale(gui)
 
 	openButton = makeButton("OpenButton", "Businesses", gui, Color3.fromRGB(200, 140, 40))
-	Hud.toolbarButton(openButton, 3)
+	Hud.menuItem(openButton, 3, "💼", "Your businesses, places to visit")
 
 	panel = Instance.new("ScrollingFrame")
 	panel.Name = "Panel"
