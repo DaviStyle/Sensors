@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.15.0"
+Config.VERSION = "0.16.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -51,6 +51,21 @@ Config.DayNight = {
 	START_HOUR = 9, -- the time when a server starts
 	LIGHTS_ON = 17.8, -- lamps come on at about 5:50 pm...
 	LIGHTS_OFF = 6.4, -- ...and go off at about 6:25 am
+}
+
+-- The avatar store. Prices are in normal KTs (starter KTs are for land only).
+Config.Avatar = {
+	OUTFIT_PRICE = 100, -- each time you put on a new shirt and trousers colour
+	-- Colours to pick from, by their number in BuildCatalog.COLORS
+	COLORS = { 1, 11, 10, 3, 4, 5, 6, 14, 7, 13, 8, 17, 9, 15, 12, 18 },
+	-- Hats: buy once, then wear or take off for free. Their look is in Shared.AvatarItems.
+	HATS = {
+		{ id = "Cap", name = "Cap", price = 500 },
+		{ id = "Shades", name = "Shades", price = 800 },
+		{ id = "Headphones", name = "Headphones", price = 1200 },
+		{ id = "TopHat", name = "Top hat", price = 1500 },
+		{ id = "Crown", name = "Crown", price = 5000 },
+	},
 }
 
 Config.KTShop = {

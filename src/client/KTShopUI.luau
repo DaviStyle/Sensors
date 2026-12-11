@@ -169,7 +169,7 @@ function KTShopUI.start(options: { onOpen: (() -> ())? }?)
 	openButton.BackgroundColor3 = Color3.fromRGB(200, 160, 40)
 	openButton.Text = "Get KTs"
 	openButton.Parent = gui
-	Hud.menuItem(openButton, 7, "💰", "Buy KTs with Robux")
+	Hud.menuItem(openButton, 8, "💰", "Buy KTs with Robux")
 
 	panel = Instance.new("Frame")
 	panel.Name = "Panel"

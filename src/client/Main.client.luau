@@ -14,6 +14,7 @@ print(`[{Config.GAME_NAME}] Client started for {Players.LocalPlayer.Name}`)
 local WalletHud = require(script.Parent.WalletHud)
 WalletHud.start()
 
+local AvatarUI = require(script.Parent.AvatarUI)
 local BuildTool = require(script.Parent.BuildTool)
 local BusinessUI = require(script.Parent.BusinessUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
@@ -25,7 +26,7 @@ local VehicleDrive = require(script.Parent.VehicleDrive)
 local VehicleUI = require(script.Parent.VehicleUI)
 
 -- Only one tool open at a time: opening any of them closes the rest
-local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, KTShopUI }
+local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, AvatarUI, KTShopUI }
 for _, tool in tools do
 	task.spawn(tool.start, {
 		onOpen = function()

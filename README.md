@@ -55,6 +55,15 @@ Open the menu and press **Earn KTs**:
 
 All the amounts are in `Config.Earn`. They're kept small next to land prices, so land stays valuable and the Robux packs are still worth buying.
 
+## Avatar store
+
+Open the menu and press **Avatar store**:
+
+- **Outfit:** pick a shirt colour and a trousers colour, then press **Put on this outfit** (100 KTs). **My own clothes** puts your normal Roblox outfit back for free.
+- **Hats:** a cap, shades, headphones, a top hat and a crown, from 500 to 5,000 KTs. Buy a hat once and it's yours: wear it or take it off whenever you like.
+
+Your look is saved and comes back every time you join. Prices are in `Config.Avatar`, and the hats are built in `Shared/AvatarItems`. Starter KTs can't be spent here (they're for land).
+
 ## Buying KTs with Robux
 
 Open the menu and press **Get KTs** to buy a pack of KTs with Robux. Roblox takes the payment and the game adds the KTs to your wallet; a purchase is never paid out twice. Bought KTs are normal KTs, so they can be spent on anything.
