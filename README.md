@@ -40,6 +40,10 @@ The world is built by code, not by hand. Players spawn in a plaza in the middle 
 
 One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
+## Vehicles
+
+Open the menu and press **Vehicles** to take out a **car** or a **bike** in the colour you like. It appears next to you. Walk up to it and press **E** to drive (W A S D or the arrow keys), and **Space** to get out. Only you can drive your vehicle, but a friend can press E on your car to ride in the passenger seat. You can have one vehicle out at a time; taking out another puts the old one away. Vehicles are free for now and go away when you leave. The speeds live in `Config.Vehicles`.
+
 ## Land and KTs
 
 The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.
@@ -122,7 +126,7 @@ Land is saved under a region and block name (`Genesis-1/open-1`), so every serve
 
 Once you own land, **Build** appears in the menu. Each item shows as a card with a little 3D picture. There are five tabs:
 
-- **Buildings:** ready-made house (30 × 30), mansion (40 × 40), shop, apartment block, glass office tower, tree and paving. They come with windows, doors, lamps and gardens, in bright colours you can change.
+- **Buildings:** ready-made house (30 × 30), mansion (40 × 40), shop, apartment block, glass office tower, tree and paving. They come with windows, lamps and gardens, in bright colours you can change, and you can walk inside them through the front door: each has a wooden floor, a ceiling light and furniture.
 - **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
 - **Business:** a ticket booth, shop counter or laptop workbench starts a business (see [Businesses](#businesses)). Rides (Ferris wheel, carousel, slide) make an amusement park better.
 - **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.

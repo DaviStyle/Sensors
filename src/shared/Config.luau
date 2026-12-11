@@ -7,13 +7,22 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.12.0"
+Config.VERSION = "0.13.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
 	NAME = "KAITs",
 	SHORT = "KTs",
 	ROBUX_PER_KT = 2, -- for selling KTs with Robux later
+}
+
+-- Vehicles players can take out from the menu (free for now). Speeds are studs per second; turn is
+-- how fast it turns at full steering, in turns of the wheel per second (radians).
+Config.Vehicles = {
+	Car = { name = "Car", maxSpeed = 70, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
+	Bike = { name = "Bike", maxSpeed = 55, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
+	HOVER = 1.1, -- studs between the bottom of a vehicle and the ground, so it rolls over kerbs
+	ORDER = { "Car", "Bike" },
 }
 
 -- Land. Prices are placeholders to tune once players are testing.

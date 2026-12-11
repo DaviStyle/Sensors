@@ -76,7 +76,6 @@ local WHITE = Color3.fromRGB(245, 245, 240)
 local STONE = Color3.fromRGB(150, 150, 155)
 local WOOD = Color3.fromRGB(120, 75, 45)
 local BRICK = Color3.fromRGB(150, 70, 55)
-local GOLD = Color3.fromRGB(230, 190, 80)
 local LEAF = Color3.fromRGB(70, 150, 70)
 
 -- A window: glass with a white frame and sill, set into a wall. `face` is which wall it's on.
@@ -133,11 +132,171 @@ local function bush(model: Model, position: Vector3, size: number)
 	p.Shape = Enum.PartType.Ball
 end
 
+local FLOOR_WOOD = Color3.fromRGB(165, 120, 80)
+local WALL_THICK = 0.8
+
+--[[
+	A hollow room you can walk into: four walls (the front one with a doorway), a ceiling and a
+	wooden floor, with a ceiling light. `center` and `size` are the outside of the box. The doorway
+	is on the front (north, -Z) wall at `doorX`. Walls take the player's main colour ("Main").
+]]
+local function room(model: Model, center: Vector3, size: Vector3, doorX: number, doorWidth: number, doorHeight: number)
+	local half = size / 2
+	local bottom = center.Y - half.Y
+	local t = WALL_THICK
+	part(model, "Wall", Vector3.new(size.X, size.Y, t), center + Vector3.new(0, 0, half.Z - t / 2), "Main")
+	for _, side in { -1, 1 } do
+		part(
+			model,
+			"Wall",
+			Vector3.new(t, size.Y, size.Z - t * 2),
+			center + Vector3.new(side * (half.X - t / 2), 0, 0),
+			"Main"
+		)
+	end
+	local frontZ = center.Z - half.Z + t / 2
+	local leftEdge, rightEdge = center.X - half.X, center.X + half.X
+	local doorLeft, doorRight = doorX - doorWidth / 2, doorX + doorWidth / 2
+	part(
+		model,
+		"Wall",
+		Vector3.new(doorLeft - leftEdge, size.Y, t),
+		Vector3.new((leftEdge + doorLeft) / 2, center.Y, frontZ),
+		"Main"
+	)
+	part(
+		model,
+		"Wall",
+		Vector3.new(rightEdge - doorRight, size.Y, t),
+		Vector3.new((doorRight + rightEdge) / 2, center.Y, frontZ),
+		"Main"
+	)
+	local above = size.Y - doorHeight
+	part(
+		model,
+		"Wall",
+		Vector3.new(doorWidth, above, t),
+		Vector3.new(doorX, bottom + doorHeight + above / 2, frontZ),
+		"Main"
+	)
+	part(
+		model,
+		"Ceiling",
+		Vector3.new(size.X, t, size.Z),
+		Vector3.new(center.X, bottom + size.Y - t / 2, center.Z),
+		"Main"
+	)
+	local floor = part(
+		model,
+		"Floor",
+		Vector3.new(size.X - t * 2, 0.2, size.Z - t * 2),
+		Vector3.new(center.X, bottom + 0.1, center.Z)
+	)
+	fixed(floor, FLOOR_WOOD, Enum.Material.WoodPlanks)
+
+	-- Door frame strips around the doorway, on the outside
+	local outZ = frontZ - t / 2 - 0.15
+	fixed(
+		part(
+			model,
+			"DoorFrame",
+			Vector3.new(0.5, doorHeight + 0.5, 0.3),
+			Vector3.new(doorLeft - 0.25, bottom + doorHeight / 2, outZ)
+		),
+		WHITE,
+		Enum.Material.SmoothPlastic
+	)
+	fixed(
+		part(
+			model,
+			"DoorFrame",
+			Vector3.new(0.5, doorHeight + 0.5, 0.3),
+			Vector3.new(doorRight + 0.25, bottom + doorHeight / 2, outZ)
+		),
+		WHITE,
+		Enum.Material.SmoothPlastic
+	)
+	fixed(
+		part(
+			model,
+			"DoorFrame",
+			Vector3.new(doorWidth + 1, 0.5, 0.3),
+			Vector3.new(doorX, bottom + doorHeight + 0.25, outZ)
+		),
+		WHITE,
+		Enum.Material.SmoothPlastic
+	)
+
+	local lightPart =
+		part(model, "CeilingLight", Vector3.new(2, 0.3, 2), Vector3.new(center.X, bottom + size.Y - t - 0.15, center.Z))
+	fixed(lightPart, Color3.fromRGB(255, 240, 210), Enum.Material.Neon)
+	local glow = Instance.new("PointLight")
+	glow.Range = math.max(size.X, size.Z) * 0.7
+	glow.Brightness = 1.2
+	glow.Color = Color3.fromRGB(255, 230, 190)
+	glow.Parent = lightPart
+end
+
+-- Simple furniture, placed by its bottom-centre.
+local function furniture(model: Model, kind: string, at: Vector3, color: Color3?)
+	local c = color or Color3.fromRGB(90, 110, 160)
+	if kind == "Sofa" then
+		fixed(part(model, "Sofa", Vector3.new(6, 1.4, 2.4), at + Vector3.new(0, 0.7, 0)), c, Enum.Material.Fabric)
+		fixed(part(model, "SofaBack", Vector3.new(6, 1.6, 0.6), at + Vector3.new(0, 2, 0.9)), c, Enum.Material.Fabric)
+	elseif kind == "Table" then
+		fixed(part(model, "TableTop", Vector3.new(4, 0.3, 2.6), at + Vector3.new(0, 2.6, 0)), WOOD, Enum.Material.Wood)
+		for _, x in { -1.7, 1.7 } do
+			for _, z in { -1, 1 } do
+				fixed(
+					part(model, "TableLeg", Vector3.new(0.3, 2.5, 0.3), at + Vector3.new(x, 1.25, z)),
+					WOOD,
+					Enum.Material.Wood
+				)
+			end
+		end
+	elseif kind == "Bed" then
+		fixed(part(model, "BedFrame", Vector3.new(4.5, 1.2, 7), at + Vector3.new(0, 0.6, 0)), WOOD, Enum.Material.Wood)
+		fixed(
+			part(model, "Mattress", Vector3.new(4.2, 0.6, 6.6), at + Vector3.new(0, 1.5, 0)),
+			WHITE,
+			Enum.Material.Fabric
+		)
+		fixed(
+			part(model, "Blanket", Vector3.new(4.3, 0.2, 4), at + Vector3.new(0, 1.85, -1.2)),
+			c,
+			Enum.Material.Fabric
+		)
+		fixed(part(model, "Pillow", Vector3.new(3, 0.5, 1.2), at + Vector3.new(0, 2, 2.4)), WHITE, Enum.Material.Fabric)
+	elseif kind == "Rug" then
+		fixed(part(model, "Rug", Vector3.new(7, 0.1, 5), at + Vector3.new(0, 0.05, 0)), c, Enum.Material.Fabric)
+	elseif kind == "Shelf" then
+		fixed(part(model, "Shelf", Vector3.new(6, 6, 1.4), at + Vector3.new(0, 3, 0)), WOOD, Enum.Material.WoodPlanks)
+		for i = -2, 2 do
+			local item = part(model, "Goods", Vector3.new(0.9, 0.9, 0.9), at + Vector3.new(i * 1.1, 4.2, -0.4))
+			fixed(item, Color3.fromHSV((i + 2) / 5, 0.65, 0.95), Enum.Material.SmoothPlastic)
+		end
+	elseif kind == "Counter" then
+		fixed(
+			part(model, "ShopTill", Vector3.new(6, 3.4, 2), at + Vector3.new(0, 1.7, 0)),
+			WOOD,
+			Enum.Material.WoodPlanks
+		)
+		fixed(
+			part(model, "TillTop", Vector3.new(6.4, 0.3, 2.4), at + Vector3.new(0, 3.55, 0)),
+			WHITE,
+			Enum.Material.Marble
+		)
+	elseif kind == "Plant" then
+		fixed(part(model, "Pot", Vector3.new(1.4, 1.4, 1.4), at + Vector3.new(0, 0.7, 0)), BRICK, Enum.Material.Slate)
+		bush(model, at + Vector3.new(0, 2.2, 0), 2.2)
+	end
+end
+
 local builders: { [string]: (Model) -> () } = {
 	House = function(model)
 		-- 30 x 30: a family house on a low foundation, with a porch, chimney and garden.
 		fixed(part(model, "Foundation", Vector3.new(26, 1, 22), Vector3.new(0, 0.5, 1)), STONE, Enum.Material.Concrete)
-		part(model, "Walls", Vector3.new(24, 11, 20), Vector3.new(0, 6.5, 1), "Main")
+		room(model, Vector3.new(0, 6.5, 1), Vector3.new(24, 11, 20), 0, 4, 7.5)
 		for _, x in { -12, 12 } do
 			for _, z in { -9, 11 } do
 				fixed(
@@ -152,13 +311,17 @@ local builders: { [string]: (Model) -> () } = {
 		wedge(model, "RoofBack", Vector3.new(27, 6, 12), CFrame.new(0, 15, 7) * CFrame.Angles(0, math.pi, 0), "Trim")
 		fixed(part(model, "Chimney", Vector3.new(2.5, 7, 2.5), Vector3.new(7, 17, 5)), BRICK, Enum.Material.Brick)
 		-- Front door with a frame, steps and a little porch roof
-		fixed(
-			part(model, "DoorFrame", Vector3.new(5, 8, 0.3), Vector3.new(0, 5, -9.1)),
-			WHITE,
-			Enum.Material.SmoothPlastic
-		)
-		fixed(part(model, "Door", Vector3.new(4, 7, 0.3), Vector3.new(0, 4.5, -9.3)), WOOD, Enum.Material.Wood)
-		fixed(part(model, "Knob", Vector3.new(0.4, 0.4, 0.3), Vector3.new(1.3, 4.5, -9.5)), GOLD, Enum.Material.Metal)
+		-- The door stands open against the inside wall
+		local door = part(model, "Door", Vector3.new(4, 7, 0.3), Vector3.zero)
+		fixed(door, WOOD, Enum.Material.Wood)
+		door.CFrame = CFrame.new(2.2, 4.5, -6.6) * CFrame.Angles(0, math.pi / 2, 0)
+		door.CanCollide = false
+		-- Inside: a living room at the front, a bedroom corner at the back
+		furniture(model, "Rug", Vector3.new(-5, 1.2, -2), Color3.fromRGB(180, 70, 70))
+		furniture(model, "Sofa", Vector3.new(-5, 1.2, 1.5))
+		furniture(model, "Table", Vector3.new(-5, 1.2, -3))
+		furniture(model, "Bed", Vector3.new(7, 1.2, 6), Color3.fromRGB(80, 130, 200))
+		furniture(model, "Plant", Vector3.new(10, 1.2, -6.5))
 		fixed(part(model, "Step", Vector3.new(7, 0.6, 3), Vector3.new(0, 0.3, -11)), STONE, Enum.Material.Concrete)
 		part(model, "Porch", Vector3.new(8, 0.5, 3.5), Vector3.new(0, 10, -10.6), "Trim")
 		lamp(model, Vector3.new(3.2, 7, -9.4))
@@ -183,7 +346,19 @@ local builders: { [string]: (Model) -> () } = {
 			STONE,
 			Enum.Material.Concrete
 		)
-		part(model, "Walls", Vector3.new(34, 22, 26), Vector3.new(0, 12.2, 4), "Main")
+		room(model, Vector3.new(0, 12.2, 4), Vector3.new(34, 22, 26), 0, 6, 9)
+		-- The upper floor (seen through the windows) is the ground floor's ceiling
+		fixed(
+			part(model, "UpperFloor", Vector3.new(32.4, 0.8, 24.4), Vector3.new(0, 12.2, 4)),
+			FLOOR_WOOD,
+			Enum.Material.WoodPlanks
+		)
+		furniture(model, "Rug", Vector3.new(0, 1.4, 2), Color3.fromRGB(150, 40, 60))
+		furniture(model, "Sofa", Vector3.new(-9, 1.4, 10), Color3.fromRGB(60, 60, 110))
+		furniture(model, "Sofa", Vector3.new(9, 1.4, 10), Color3.fromRGB(60, 60, 110))
+		furniture(model, "Table", Vector3.new(0, 1.4, 6))
+		furniture(model, "Plant", Vector3.new(-14, 1.4, -6))
+		furniture(model, "Plant", Vector3.new(14, 1.4, -6))
 		part(model, "FloorBand", Vector3.new(34.6, 0.8, 26.6), Vector3.new(0, 12.2, 4), "Trim")
 		part(model, "Roof", Vector3.new(36, 1.2, 28), Vector3.new(0, 23.8, 4), "Trim")
 		fixed(
@@ -205,7 +380,6 @@ local builders: { [string]: (Model) -> () } = {
 			Enum.Material.Marble
 		)
 		fixed(part(model, "Steps", Vector3.new(14, 0.8, 4), Vector3.new(0, 0.4, -16)), STONE, Enum.Material.Marble)
-		fixed(part(model, "Door", Vector3.new(6, 9, 0.3), Vector3.new(0, 5.7, -9.2)), WOOD, Enum.Material.Wood)
 		lamp(model, Vector3.new(-4, 8, -9.4))
 		lamp(model, Vector3.new(4, 8, -9.4))
 		-- Two rows of windows on the front, and the sides
@@ -240,16 +414,13 @@ local builders: { [string]: (Model) -> () } = {
 			STONE,
 			Enum.Material.Concrete
 		)
-		part(model, "Walls", Vector3.new(28, 13, 17), Vector3.new(0, 7.1, 0.5), "Main")
+		room(model, Vector3.new(0, 7.1, 0.5), Vector3.new(28, 13, 17), 8, 4.5, 7.5)
+		furniture(model, "Counter", Vector3.new(6, 0.6, 3))
+		furniture(model, "Shelf", Vector3.new(-6, 0.6, 7.6))
+		furniture(model, "Shelf", Vector3.new(1, 0.6, 7.6))
+		furniture(model, "Plant", Vector3.new(-12, 0.6, -6))
 		part(model, "Cornice", Vector3.new(28.8, 1, 17.8), Vector3.new(0, 13.6, 0.5), "Trim")
 		window(model, Vector3.new(-5, 5, -8), 15, 6.5, "Front")
-		fixed(part(model, "Door", Vector3.new(4.5, 7.5, 0.3), Vector3.new(8, 4.35, -8.1)), GLASS, Enum.Material.Glass).Transparency =
-			0.3
-		fixed(
-			part(model, "DoorFrame", Vector3.new(5.3, 8.2, 0.2), Vector3.new(8, 4.4, -8)),
-			WHITE,
-			Enum.Material.SmoothPlastic
-		)
 		-- Striped awning, leaning out over the pavement
 		for i = 0, 6 do
 			local stripe =
@@ -278,10 +449,14 @@ local builders: { [string]: (Model) -> () } = {
 		-- 30 x 30: six floors of flats with balconies.
 		fixed(part(model, "Foundation", Vector3.new(28, 1, 28), Vector3.zero), STONE, Enum.Material.Concrete).Position =
 			Vector3.new(0, 0.5, 0)
-		part(model, "Body", Vector3.new(26, 42, 26), Vector3.new(0, 22, 0), "Main")
+		-- A lobby you can walk into, with the flats stacked above it
+		room(model, Vector3.new(0, 5, 0), Vector3.new(26, 8, 26), 0, 6, 6)
+		part(model, "Body", Vector3.new(26, 34, 26), Vector3.new(0, 26, 0), "Main")
+		furniture(model, "Sofa", Vector3.new(-7, 1, 9))
+		furniture(model, "Plant", Vector3.new(10, 1, -9))
+		furniture(model, "Counter", Vector3.new(6, 1, 6))
 		part(model, "Roof", Vector3.new(27, 1.5, 27), Vector3.new(0, 43.6, 0), "Trim")
 		fixed(part(model, "RoofBox", Vector3.new(8, 4, 6), Vector3.new(4, 46.3, 4)), STONE, Enum.Material.Concrete)
-		fixed(part(model, "Entrance", Vector3.new(7, 6, 0.3), Vector3.new(0, 4, -13.1)), GLASS, Enum.Material.Glass)
 		part(model, "Canopy", Vector3.new(10, 0.5, 4), Vector3.new(0, 7.5, -14.5), "Trim")
 		for floor = 1, 6 do
 			local y = 1 + floor * 6.8
@@ -301,12 +476,14 @@ local builders: { [string]: (Model) -> () } = {
 
 	Tower = function(model)
 		-- 30 x 30: a glass office tower with a lobby, frame lines and a rooftop mast.
-		part(model, "Lobby", Vector3.new(28, 7, 28), Vector3.new(0, 3.5, 0), "Main")
-		fixed(
-			part(model, "LobbyGlass", Vector3.new(16, 5.5, 0.3), Vector3.new(0, 3, -14.1)),
-			GLASS,
-			Enum.Material.Glass
-		)
+		room(model, Vector3.new(0, 3.5, 0), Vector3.new(28, 7, 28), 0, 6, 5.5)
+		furniture(model, "Counter", Vector3.new(0, 0, 6))
+		furniture(model, "Sofa", Vector3.new(-8, 0, 9))
+		furniture(model, "Plant", Vector3.new(11, 0, -10))
+		for _, x in { -6, 6 } do
+			local pane = part(model, "LobbyGlass", Vector3.new(5.5, 5, 0.3), Vector3.new(x, 2.8, -14.3))
+			fixed(pane, GLASS, Enum.Material.Glass).Transparency = 0.2
+		end
 		part(model, "Canopy", Vector3.new(18, 0.6, 4), Vector3.new(0, 6.5, -15.5), "Trim")
 		local body = part(model, "Body", Vector3.new(24, 62, 24), Vector3.new(0, 38, 0), "Tint")
 		body.Material = Enum.Material.Glass
