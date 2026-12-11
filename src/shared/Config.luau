@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.16.0"
+Config.VERSION = "0.17.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -33,13 +33,13 @@ Config.Earn = {
 	-- Delivery jobs: take a parcel to a beacon somewhere on the land. Pay grows with the distance.
 	DELIVERY = {
 		MIN_DISTANCE = 250, -- studs from the plaza
-		MAX_DISTANCE = 900,
+		MAX_DISTANCE = 2000,
 		BASE_PAY = 40,
-		PAY_PER_STUD = 0.15, -- so 80 to 175 KTs a delivery
+		PAY_PER_STUD = 0.15, -- so 80 to 340 KTs a delivery
 		REACH = 20, -- how close to the beacon counts as delivered
 		SECONDS_PER_STUD = 1 / 10, -- time allowed (walking pace) ...
 		EXTRA_SECONDS = 30, -- ... plus this
-		FASTEST_SPEED = 110, -- studs a second; arriving faster than this isn't paid (teleporting)
+		FASTEST_SPEED = 130, -- studs a second; arriving faster than this isn't paid (teleporting)
 		COOLDOWN_SECONDS = 45, -- wait between jobs
 	},
 }
@@ -80,8 +80,8 @@ Config.KTShop = {
 -- Vehicles players can take out from the menu (free for now). Speeds are studs per second; turn is
 -- how fast it turns at full steering, in turns of the wheel per second (radians).
 Config.Vehicles = {
-	Car = { name = "Car", maxSpeed = 70, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
-	Bike = { name = "Bike", maxSpeed = 55, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
+	Car = { name = "Car", maxSpeed = 95, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
+	Bike = { name = "Bike", maxSpeed = 80, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
 	HOVER = 1.1, -- studs between the bottom of a vehicle and the ground, so it rolls over kerbs
 	ORDER = { "Car", "Bike" },
 }

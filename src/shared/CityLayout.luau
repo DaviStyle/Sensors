@@ -29,7 +29,7 @@ local CityLayout = {}
 CityLayout.REGION_ID = "Genesis-1"
 -- Bump this when the shape of the map changes, so old saves from a different map aren't loaded
 -- onto the wrong squares. ("0_0" was the first single block, "world-1" the grid of blocks.)
-CityLayout.BLOCK_ID = "open-1"
+CityLayout.BLOCK_ID = "open-2" -- "open-1" was the smaller 11 x 11 map; its saved land no longer lines up
 
 -- Heights of the top surfaces. The baseplate's top is at 0.
 CityLayout.ROAD_TOP = 0.2
@@ -44,8 +44,12 @@ CityLayout.LAND_CELL_SIZE = 10 -- each square of land is 10 x 10 studs
 CityLayout.AREA_CELLS = Vector2.new(20, 20)
 
 -- How many areas the world has, east-west and north-south. Use odd numbers so the spawn sits in
--- the middle. 11 x 11 is about 2,200 x 2,200 studs of land.
-CityLayout.AREAS = Vector2.new(11, 11)
+-- the middle. 25 x 25 is about 5,000 x 5,000 studs of land (a minute's drive across by car).
+CityLayout.AREAS = Vector2.new(25, 25)
+
+-- The highway that runs all the way round the outside of the land, and the wall past it that
+-- stops vehicles falling off the edge of the world.
+CityLayout.HIGHWAY_WIDTH = 50
 
 -- The plaza's centre, where the SpawnLocation stands.
 CityLayout.PLAZA_CENTER = Vector3.new(0, 0, 0)

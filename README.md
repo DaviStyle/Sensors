@@ -29,7 +29,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 ## The city
 
-The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 2,200 × 2,200 studs for now), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought.
+The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 5,000 × 5,000 studs, a minute's drive across), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought. A highway runs all the way round the outside of the land, and a wall past it stops anyone driving or falling off the edge. The map size is `CityLayout.AREAS`.
 
 - `src/shared/CityLayout.luau` holds the measurements: how big the world is (`AREAS`), the plaza and its road. Change a number, press Play, and the world is rebuilt to match.
 - `src/server/City/CityBuilder.luau` turns those numbers into the plaza, the ring road, street lights and the land inside `Workspace.City` every time the server starts.
@@ -51,7 +51,7 @@ The spawn plaza has benches you can sit on and trees in flower planters.
 Open the menu and press **Earn KTs**:
 
 - **Daily reward:** take free KTs once a day. Come back the next day for more: 200 KTs on day 1, rising to 1,000 KTs on day 7 and every day after. Miss a day and it starts again at day 1. A pop-up reminds you when it's ready.
-- **Delivery jobs:** press **Start a delivery** and a yellow beacon appears somewhere on the land. Get there before the time runs out (walk, or take your car) to earn 80 to 175 KTs, more for further trips. There's a short wait between jobs.
+- **Delivery jobs:** press **Start a delivery** and a yellow beacon appears somewhere on the land. Get there before the time runs out (walk, or take your car) to earn 80 to 340 KTs, more for further trips. There's a short wait between jobs.
 
 All the amounts are in `Config.Earn`. They're kept small next to land prices, so land stays valuable and the Robux packs are still worth buying.
 
@@ -150,7 +150,7 @@ Stand on (or next to) land someone else owns and press **Offer to buy this land*
 
 All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
 
-Land is saved under a region and block name (`Genesis-1/open-1`), so every server running a region shares the same land, ready for the world to grow into many regions.
+Land is saved under a region and block name (`Genesis-1/open-2`; `open-1` was the old, smaller map), so every server running a region shares the same land, ready for the world to grow into many regions.
 
 ## Building
 

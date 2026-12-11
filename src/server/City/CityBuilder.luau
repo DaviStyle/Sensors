@@ -403,22 +403,50 @@ local function buildLand(city: Folder)
 		{ "Open the menu, then Buy land", 0.13, Color3.fromRGB(100, 100, 105) },
 	}
 
-	for _, area in LandGrid.landBlocks() do
-		local center, size = LandGrid.selectionBounds(area.land)
+	-- Build the land in big tiles of TILE x TILE areas, so a large map doesn't need thousands of parts.
+	-- The tile with the spawn in it is built area by area, leaving a hole for the plaza.
+	local function landPiece(name: string, minX: number, minZ: number, maxX: number, maxZ: number)
+		local rect = { minX = minX, minZ = minZ, maxX = maxX, maxZ = maxZ }
+		local center, size = LandGrid.selectionBounds(rect)
 		local corner = center - Vector3.new(size.X / 2, 0, size.Y / 2)
-		local ground = makeSlab(`LandGround_{area.blockX}_{area.blockZ}`, center.X, center.Z, size.X, size.Y, top, 0.4)
+		local ground = makeSlab(name, center.X, center.Z, size.X, size.Y, top, 0.4)
 		ground.Material = Enum.Material.Grass
 		ground.Color = COLORS.grass
 		ground.Parent = grounds
-
-		-- Grid lines on the west and north edge of every square (the next area draws its own).
-		for i = 0, CityLayout.AREA_CELLS.X - 1 do
+		-- Grid lines on the west and north edge of every square (the next piece draws its own).
+		for i = 0, maxX - minX do
 			makeMarking("GridLine", corner.X + i * cell, center.Z, 0.4, size.Y, top + 0.02, COLORS.gridLine).Parent =
 				lines
 		end
-		for i = 0, CityLayout.AREA_CELLS.Y - 1 do
+		for i = 0, maxZ - minZ do
 			makeMarking("GridLine", center.X, corner.Z + i * cell, size.X, 0.4, top + 0.02, COLORS.gridLine).Parent =
 				lines
+		end
+	end
+	local TILE = 5 -- areas per tile side (1,000 studs; parts can't be longer than 2,048)
+	local plazaArea = CityLayout.PLAZA_AREA
+	for tileX = 1, CityLayout.AREAS.X, TILE do
+		for tileZ = 1, CityLayout.AREAS.Y, TILE do
+			local lastX = math.min(tileX + TILE - 1, CityLayout.AREAS.X)
+			local lastZ = math.min(tileZ + TILE - 1, CityLayout.AREAS.Y)
+			local hasPlaza = plazaArea.X >= tileX
+				and plazaArea.X <= lastX
+				and plazaArea.Y >= tileZ
+				and plazaArea.Y <= lastZ
+			if hasPlaza then
+				for areaX = tileX, lastX do
+					for areaZ = tileZ, lastZ do
+						if not CityLayout.isPlaza(areaX, areaZ) then
+							local rect = LandGrid.blockLand(areaX, areaZ)
+							landPiece(`LandGround_{areaX}_{areaZ}`, rect.minX, rect.minZ, rect.maxX, rect.maxZ)
+						end
+					end
+				end
+			else
+				local first = LandGrid.blockLand(tileX, tileZ)
+				local last = LandGrid.blockLand(lastX, lastZ)
+				landPiece(`LandGround_{tileX}_{tileZ}`, first.minX, first.minZ, last.maxX, last.maxZ)
+			end
 		end
 	end
 
@@ -432,6 +460,79 @@ local function buildLand(city: Folder)
 			local position = plaza + direction * out + sideways * along * 45
 			buildSign(signs, "LandSign", Vector3.new(position.X, top, position.Z), -direction, signLines)
 		end
+	end
+end
+
+-- A highway all the way round the outside of the land, with a wall past it so nothing drives
+-- (or falls) off the edge of the world.
+local function buildHighway(city: Folder)
+	local folder = makeFolder("Highway", city)
+	local width = CityLayout.HIGHWAY_WIDTH
+	local world = CityLayout.WORLD_SIZE
+	local center = CityLayout.PLAZA_CENTER
+	local halfX, halfZ = world.X / 2, world.Y / 2
+	local outerX, outerZ = halfX + width, halfZ + width
+	local MAX_PIECE = 2000
+
+	-- Long strips are cut into pieces no longer than MAX_PIECE
+	local function strip(
+		name: string,
+		x: number,
+		z: number,
+		sizeX: number,
+		sizeZ: number,
+		build: (string, number, number, number, number) -> ()
+	)
+		local long = math.max(sizeX, sizeZ)
+		local pieces = math.ceil(long / MAX_PIECE)
+		local step = long / pieces
+		for i = 1, pieces do
+			local offset = -long / 2 + (i - 0.5) * step
+			if sizeX >= sizeZ then
+				build(name, x + offset, z, step, sizeZ)
+			else
+				build(name, x, z + offset, sizeX, step)
+			end
+		end
+	end
+	local function road(name: string, x: number, z: number, sizeX: number, sizeZ: number)
+		local slab = makeSlab(name, x, z, sizeX, sizeZ, CityLayout.ROAD_TOP, 1)
+		slab.Material = Enum.Material.Asphalt
+		slab.Color = COLORS.road
+		slab.Parent = folder
+	end
+	local function wall(name: string, x: number, z: number, sizeX: number, sizeZ: number)
+		local part = makePart({
+			Name = name,
+			Size = Vector3.new(sizeX, 60, sizeZ),
+			Position = Vector3.new(x, 30, z),
+			Transparency = 1,
+			CanQuery = false,
+		})
+		part.Parent = folder
+	end
+	local function kerb(name: string, x: number, z: number, sizeX: number, sizeZ: number)
+		local part = makeSlab(name, x, z, sizeX, sizeZ, CityLayout.LAND_TOP + 1.4, 1.4)
+		part.Material = Enum.Material.Concrete
+		part.Color = COLORS.sidewalk
+		part.Parent = folder
+	end
+
+	-- North and south (full length, corners included), then east and west between them
+	for _, side in { -1, 1 } do
+		local z = center.Z + side * (halfZ + width / 2)
+		strip("HighwayRoad", center.X, z, outerX * 2, width, road)
+		strip("EdgeKerb", center.X, center.Z + side * (outerZ + 1), outerX * 2 + 4, 2, kerb)
+		strip("EdgeWall", center.X, center.Z + side * (outerZ + 3), outerX * 2 + 8, 2, wall)
+		local x = center.X + side * (halfX + width / 2)
+		strip("HighwayRoad", x, center.Z, width, halfZ * 2, road)
+		strip("EdgeKerb", center.X + side * (outerX + 1), center.Z, 2, outerZ * 2 + 4, kerb)
+		strip("EdgeWall", center.X + side * (outerX + 3), center.Z, 2, outerZ * 2 + 8, wall)
+	end
+	-- Dashed middle lines
+	for _, side in { -1, 1 } do
+		addDashes(folder, "X", center.X - outerX, center.X + outerX, center.Z + side * (halfZ + width / 2))
+		addDashes(folder, "Z", center.Z - halfZ, center.Z + halfZ, center.X + side * (halfX + width / 2))
 	end
 end
 
@@ -461,6 +562,7 @@ function CityBuilder.build(): Folder
 	buildRoads(city)
 	buildSidewalksAndPlaza(city)
 	buildLand(city)
+	buildHighway(city)
 
 	city.Parent = workspace
 	return city
