@@ -18,8 +18,8 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | --- | --- | --- |
 | 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
 | 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
-| 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | In progress (marking, bidding, ownership done) |
-| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | Planned |
+| 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | Done (marking, bidding, ownership, 2% choice) |
+| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | In progress (buildings, roads, colours, scratch pieces done) |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
 | 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
 | 7. Social play | Friends, groups, collaboration, invites | Planned |
@@ -49,9 +49,12 @@ Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares,
 
 1. **Mark:** press **Pick land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 5 hours of bidding. Nobody gets a notification: other players only find out if they come across the orange land.
 2. **Bid:** anyone else can click the orange land and bid at least 5% more. When someone outbids you, your KTs come straight back. A bid in the last 5 minutes pushes the end back to 5 minutes, so nobody can snipe at the last second.
-3. **Owned:** when time runs out, the top bidder owns the land (it turns blue). If the first bidder lost, the game gives them **2% of the listed price** as KTs.
+3. **Owned:** when time runs out, the top bidder owns the land (it turns blue).
+4. **The 2% reward:** if the first bidder lost, the game owes them **2% of the listed price** (the price before any bidding). A pop-up lets them choose:
+   - **Take the KTs**, paid by the game, or
+   - **Ask for a 2% share** of the land. The owner gets a pop-up to accept or refuse. If they refuse, or don't answer within a day, the game pays the KTs instead, so the first bidder never ends up with nothing. Accepted shares show on the land's label.
 
-When you test in Studio, bidding lasts 2 minutes instead of 5 hours, and test data is kept apart from real players' data.
+When you test in Studio, bidding lasts 2 minutes instead of 5 hours, the owner has 1 minute to answer a share request, and test data is kept apart from real players' data.
 
 ### Where the code is
 
@@ -64,11 +67,31 @@ When you test in Studio, bidding lasts 2 minutes instead of 5 hours, and test da
 | `src/server/Economy/WalletService.luau` | Each player's saved KTs |
 | `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
 | `src/client/LandPicker.luau` | The **Pick land** panel |
+| `src/client/RewardPrompt.luau` | The 2% reward pop-up |
 | `src/client/WalletHud.luau` | The KTs display in the corner |
 
 All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
 
 Land is saved under a region and block name (`Genesis-1/0_0`), so every server running a region shares the same land, ready for the world to grow into many regions.
+
+## Building
+
+Once you own land, a **Build** button appears. The menu has three tabs:
+
+- **Buildings:** ready-made small house, shop, office tower, tree and paving.
+- **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
+- **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.
+
+Under the tabs you choose a **colour**, a **trim / roof** colour and a **material** (smooth, brick, concrete, wood, marble, metal). A green preview means it fits, red means it doesn't. Press **R** or **Turn** to turn it. **Paint** recolours something you already built, and **Remove** takes it away.
+
+The server checks everything: you can only build inside land you own, ready-made things can't overlap, and each piece of land holds up to 120 ready-made things and 600 pieces. Building is free for now.
+
+| File | What it does |
+| --- | --- |
+| `src/shared/BuildCatalog.luau` | Everything you can build, the colours and materials, and the limits |
+| `src/server/Building/BuildService.luau` | Placing, painting and removing (all checked on the server), and saving |
+| `src/server/Building/StructureModels.luau` | What each building, road piece and scratch piece looks like |
+| `src/client/BuildTool.luau` | The **Build** menu and the preview |
 
 ## Tech stack
 

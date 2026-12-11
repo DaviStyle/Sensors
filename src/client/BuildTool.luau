@@ -429,11 +429,22 @@ local function setTab(newTab: string)
 	choose(nil)
 end
 
+-- While building, hide the floating "OWNED by" label over your own land so it doesn't block the view.
+local function showOwnLabels(show: boolean)
+	for _, claim in myClaims() do
+		local billboard = claim:FindFirstChild("Label", true)
+		if billboard and billboard:IsA("BillboardGui") then
+			billboard.Enabled = show
+		end
+	end
+end
+
 local function setOpen(open: boolean)
 	if open and onOpen then
 		onOpen()
 	end
 	isOpen = open
+	showOwnLabels(not open)
 	panel.Visible = open
 	buildButton.Text = if open then "Done" else "Build"
 	buildButton.BackgroundColor3 = if open then OFF else ON
@@ -681,6 +692,7 @@ function BuildTool.start(options: { onOpen: (() -> ())? }?)
 		if not owns then
 			BuildTool.close()
 		end
+		showOwnLabels(not isOpen)
 		updatePreview()
 	end
 	claimsFolder.ChildAdded:Connect(refreshButton)
