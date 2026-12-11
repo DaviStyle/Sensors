@@ -19,6 +19,8 @@ local BusinessUI = require(script.Parent.BusinessUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
 local LandPicker = require(script.Parent.LandPicker)
 local RewardPrompt = require(script.Parent.RewardPrompt)
+local VehicleDrive = require(script.Parent.VehicleDrive)
+local VehicleUI = require(script.Parent.VehicleUI)
 
 -- Only one tool open at a time
 task.spawn(LandPicker.start, {
@@ -26,6 +28,7 @@ task.spawn(LandPicker.start, {
 		BuildTool.close()
 		LandAccessUI.close()
 		BusinessUI.close()
+		VehicleUI.close()
 	end,
 })
 task.spawn(BuildTool.start, {
@@ -33,6 +36,7 @@ task.spawn(BuildTool.start, {
 		LandPicker.close()
 		LandAccessUI.close()
 		BusinessUI.close()
+		VehicleUI.close()
 	end,
 })
 task.spawn(LandAccessUI.start, {
@@ -40,6 +44,7 @@ task.spawn(LandAccessUI.start, {
 		LandPicker.close()
 		BuildTool.close()
 		BusinessUI.close()
+		VehicleUI.close()
 	end,
 })
 task.spawn(BusinessUI.start, {
@@ -47,6 +52,16 @@ task.spawn(BusinessUI.start, {
 		LandPicker.close()
 		BuildTool.close()
 		LandAccessUI.close()
+		VehicleUI.close()
 	end,
 })
+task.spawn(VehicleUI.start, {
+	onOpen = function()
+		LandPicker.close()
+		BuildTool.close()
+		LandAccessUI.close()
+		BusinessUI.close()
+	end,
+})
+task.spawn(VehicleDrive.start)
 task.spawn(RewardPrompt.start)

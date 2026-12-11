@@ -564,7 +564,9 @@ function LandPicker.start(options: { onOpen: (() -> ())? }?)
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local free = false
-			if root and not Hud.isToolOpen() then
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
+			if root and not seated and not Hud.isToolOpen() then
 				local cellX, cellZ = LandGrid.worldToCell(root.Position)
 				free = cellX ~= nil
 					and cellZ ~= nil
