@@ -1,13 +1,13 @@
 # Project Genesis
 
-A persistent, player-built open world on Roblox. Players claim land through 3-day auctions, build homes and businesses, and shape a living city together.
+A persistent, player-built open world on Roblox. Players claim land through 5-hour auctions, build homes and businesses, and shape a living city together.
 
 Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly empty city. The players are the ones who fill it: they discover plots, compete for land, build on it, open businesses, and turn the world into something new every week.
 
 ## Core ideas
 
 - **Persistent world.** Land, buildings and progress stay after a player logs out.
-- **Land economy.** A player marks an open plot with a starting offer. That opens a 3-day window where others can outbid them. If nobody does, the claim goes through at the offered price. Location, scarcity and demand drive land value over time.
+- **Land economy.** A player marks an open plot with a starting offer. That opens a 5-hour window where others who come across it can outbid them. If nobody does, the claim goes through at the offered price. Location, scarcity and demand drive land value over time.
 - **Flexible building.** Place ready-made structures from a catalogue, customize them, or build from scratch inside your plot's limits.
 - **Player-driven economy.** Rent, businesses and services run by players, not scripted shops.
 - **First or third person.** Players choose the camera they prefer.
@@ -18,10 +18,10 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | --- | --- | --- |
 | 1. Setup | Studio, Rojo project, repo, AI tooling | Done |
 | 2. Vertical slice | A small city block, spawning, movement, basic multiplayer | In progress (first block built) |
-| 3. Land system | Plot discovery, land-mark claims, 3-day timer, bidding, ownership | Planned |
-| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | Planned |
+| 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | Done (marking, bidding, ownership, 2% choice) |
+| 4. Construction MVP | Catalogue structures, placement, customization, plot limits | In progress (buildings, roads, colours, scratch pieces, saved designs done) |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
-| 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
+| 6. Economy MVP | Test currency, purchases, one business loop, transaction history | In progress (businesses with prices, visitors and collecting done) |
 | 7. Social play | Friends, groups, collaboration, invites | Planned |
 | 8. Inactivity rules | Warnings, grace period, review before inactive land is resold | Planned |
 | 9. Test & harden | Exploit testing, data consistency, moderation, performance | Planned |
@@ -29,15 +29,141 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 ## The city
 
-The city is built by code, not by hand, so it can grow block by block:
+The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 2,200 × 2,200 studs for now), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought.
 
-- `src/shared/CityLayout.luau` holds the measurements: street width, plot size, how many plots, where the spawn plaza is. Change a number, press Play, and the city is rebuilt to match.
-- `src/server/City/CityBuilder.luau` turns those numbers into streets, sidewalks, street lights and land plots inside `Workspace.City` every time the server starts.
-- `src/shared/LandPricing.luau` works out each plot's starting offer (bigger, corner and plaza-facing plots cost more). The numbers it uses live in `Config.Land`.
-
-The first block has 8 plots (A1 to A4 face the spawn plaza, B1 to B4 face the north street). Each plot is a Model tagged `LandPlot` with attributes the land system will use: `PlotId`, `Width`, `Depth`, `BasePrice`, `IsCorner`, `Status` and `OwnerUserId`.
+- `src/shared/CityLayout.luau` holds the measurements: how big the world is (`AREAS`), the plaza and its road. Change a number, press Play, and the world is rebuilt to match.
+- `src/server/City/CityBuilder.luau` turns those numbers into the plaza, the ring road, street lights and the land inside `Workspace.City` every time the server starts.
 
 > **Note:** everything inside `Workspace.City` is deleted and rebuilt when the game starts. Put anything you build by hand in a different folder.
+
+## The screen
+
+One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
+
+## Land and KTs
+
+The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.
+
+Land is not cut into fixed plots. All the land is one grid of 10 × 10 stud squares, and players choose a rectangle of any size they like (from 30 × 30 up to 600 × 600 studs in one go, and they can buy more right next to it). When **Buy land** is open, the price map shows near you and follows you as you walk. Standing on land nobody owns shows a small **Free land here · Buy it** button.
+
+- Every square has its own price in KTs. Squares facing the ring road cost more, and squares near the spawn plaza cost more the closer they are.
+- The price of an area is all of its squares added up, so bigger and better-placed land costs more.
+
+### Buying land (the 5-hour bidding)
+
+1. **Mark:** open the menu, press **Buy land**, drag out a free area and press **Mark**. You pay its listed price, the KTs are held, and the land turns orange for 5 hours of bidding. Nobody gets a notification: other players only find out if they come across the orange land.
+2. **Bid:** anyone else can click the orange land and bid at least 5% more. When someone outbids you, your KTs come straight back. A bid in the last 5 minutes pushes the end back to 5 minutes, so nobody can snipe at the last second.
+3. **Owned:** when time runs out, the top bidder owns the land (it turns blue).
+4. **The 2% reward:** if the first bidder lost, the game owes them **2% of the listed price** (the price before any bidding). A pop-up lets them choose:
+   - **Take the KTs**, paid by the game, or
+   - **Ask for a 2% share** of the land. The owner gets a pop-up to accept or refuse. If they refuse, or don't answer within a day, the game pays the KTs instead, so the first bidder never ends up with nothing. Accepted shares show on the land's label.
+
+When you test in Studio, bidding lasts 2 minutes instead of 5 hours, the owner has 1 minute to answer a share request, and test data is kept apart from real players' data.
+
+### Who can come onto your land
+
+Once you own land, press **My land** to choose one of three levels for each piece of land you own:
+
+- **Open** (the default): anyone can walk in and use everything.
+- **Visit only:** anyone can walk around, but only you and your guests can go into buildings, climb onto them or use things there.
+- **Private:** a see-through red wall keeps everyone else out. When someone walks up to it they can press **Ask to enter**.
+
+When someone asks, and you're in the same server, you get a pop-up with three answers:
+
+- **Just this visit:** they can come in until they leave the game.
+- **Always:** they go on your saved guest list.
+- **Refuse:** they stay out.
+
+On **Visit only** land, a visitor who is stopped at a building gets a button to ask for that one building ("Ask Davi to go into the Small house"). Answering **Always** gives them a building pass for just that building. Everything you build from scratch pieces counts as one building, "your custom builds".
+
+The same panel shows your guest list (you can also add someone by typing their Roblox username) and your building passes, each with a **Remove** button. People with a 2% share of your land always count as guests.
+
+### Selling a spot of your land
+
+You can sell part of your land to another player. In **My land**, type a price, press **Mark a spot** and drag over an empty area of your land. A yellow outline and a "SPOT FOR SALE" sign appear. A buyer walks onto the sign and presses **Buy**.
+
+- The sale is between the two of you: you set the price and get all of it. The game takes nothing.
+- The buyer owns the spot for good. Only they can go into it (not even you), and they can build there or run a business there.
+- The buyer can open their spot to everyone (handy for a shop) or keep it private, in their own **My land** panel.
+- You can cancel a spot until someone buys it. You can't build on a spot you're selling or have sold.
+
+### Offering to buy someone's land
+
+Stand on (or next to) land someone else owns and press **Offer to buy this land**. Type your price and press **Send offer**.
+
+- Your KTs are held while the offer is open, so the owner can accept even when you're offline. You get them back if the owner says no, or if you press **Take back** in your **My land** panel. A new offer replaces your old one.
+- The owner sees offers in their **My land** panel, highest first, with **Accept** (press it twice to be sure) and **No**.
+- The deal is only between the two of you: the owner gets the full price and the game takes nothing.
+- When an offer is accepted, the land and everything the owner built on it go to the buyer. Spots already sold stay with their owners, spots still for sale are taken down, the guest list and passes are cleared, the land goes back to Open, and everyone else's offers are paid back.
+
+### Where the code is
+
+| File | What it does |
+| --- | --- |
+| `src/shared/LandGrid.luau` | Squares, prices and size rules |
+| `src/shared/LandClaims.luau` | Overlap checks, minimum next bid, countdown text |
+| `src/server/Land/LandService.luau` | Marking, bidding and handing over land (all checked on the server) |
+| `src/server/Land/ClaimVisuals.luau` | Draws claims on the ground with their labels |
+| `src/shared/LandAccessRules.luau` | The Open / Visit only / Private rules |
+| `src/server/Land/LandAccess.luau` | Keeps people out of land they aren't allowed on, and handles asking to enter |
+| `src/client/LandAccessUI.luau` | The **My land** panel, private walls and the ask/allow pop-ups |
+| `src/server/Economy/WalletService.luau` | Each player's saved KTs |
+| `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
+| `src/client/LandPicker.luau` | The **Buy land** panel and the "Free land here" button |
+| `src/client/RewardPrompt.luau` | The 2% reward pop-up |
+| `src/client/WalletHud.luau` | The KTs display in the corner |
+| `src/client/Hud.luau` | The shared toolbar, where panels open, and shrinking the screen to fit |
+
+All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
+
+Land is saved under a region and block name (`Genesis-1/open-1`), so every server running a region shares the same land, ready for the world to grow into many regions.
+
+## Building
+
+Once you own land, **Build** appears in the menu. Each item shows as a card with a little 3D picture. There are five tabs:
+
+- **Buildings:** ready-made house (30 × 30), mansion (40 × 40), shop, apartment block, glass office tower, tree and paving. They come with windows, doors, lamps and gardens, in bright colours you can change.
+- **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
+- **Business:** a ticket booth, shop counter or laptop workbench starts a business (see [Businesses](#businesses)). Rides (Ferris wheel, carousel, slide) make an amusement park better.
+- **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.
+- **Designs:** your own templates. Type a name, press **+ Save an area** and drag over scratch pieces you built to save them as a design. Pick a saved design to place a copy anywhere on land you own, turned any way you like (press **R**). With **Remove** on, clicking a design in the list deletes it. You can keep up to 12 designs of up to 300 pieces each, and they go with you to any land you own.
+
+Under the tabs you choose a **colour**, a **trim / roof** colour and a **material** (smooth, brick, concrete, wood, marble, metal). A green preview means it fits, red means it doesn't. Press **R** or **Turn** to turn it. **Paint** recolours something you already built, and **Remove** takes it away.
+
+The server checks everything: you can only build inside land you own, ready-made things can't overlap, and each piece of land holds up to 120 ready-made things and 600 pieces. Building is free for now.
+
+| File | What it does |
+| --- | --- |
+| `src/shared/BuildCatalog.luau` | Everything you can build, the colours and materials, and the limits |
+| `src/server/Building/BuildService.luau` | Placing, painting and removing (all checked on the server), and saving |
+| `src/shared/StructureModels.luau` | What each building, road piece and scratch piece looks like (shared so the build menu can show 3D pictures) |
+| `src/server/Building/DesignService.luau` | Saving, listing, placing and deleting your own designs |
+| `src/client/BuildTool.luau` | The **Build** menu and the preview |
+
+## Businesses
+
+Build a business on your land and it earns KTs, even while you're away:
+
+| Build this | To start | Customers buy | Contract (price range) | Made better by |
+| --- | --- | --- | --- | --- |
+| Ticket booth | Amusement park | a ticket | 5 to 80 KTs | Ferris wheel, carousel, slide, benches, trees |
+| Shop counter | Shop | a snack | 2 to 40 KTs | a Shop building, more counters, benches, trees |
+| Laptop workbench | Laptop company | a laptop | 100 to 900 KTs | more workbenches, an office tower |
+
+One business of each kind per piece of land. How it earns:
+
+- **City visitors** come every 5 minutes (every 20 seconds when testing in Studio). They're shared between all businesses of the same kind. Cheaper and better businesses pull in more of them, so a high price earns more per customer but brings fewer customers, like real life.
+- **Real players** can walk up to the counter and buy (normal KTs only; starter KTs are just for land).
+- The game keeps **10%** of every sale. The rest waits at the business until the owner presses **Collect**.
+- If no server was running for a while, missed visitors are paid when one starts again (up to 12 hours).
+
+Press **Businesses** (top right) to set your prices, see your visitors and collect your earnings. The **Places to visit** tab lists every business you're allowed into, cheapest first, with a **Go** button.
+
+| File | What it does |
+| --- | --- |
+| `src/shared/BusinessRules.luau` | The kinds of business, price contracts and how visitors choose |
+| `src/server/Economy/BusinessService.luau` | Visitor rounds, buying, prices and collecting (all on the server), and saving |
+| `src/client/BusinessUI.luau` | The **Businesses** panel |
 
 ## Tech stack
 

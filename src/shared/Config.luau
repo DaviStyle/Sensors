@@ -7,17 +7,37 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.2.0"
+Config.VERSION = "0.12.0"
 
--- Land (Phase 3). Prices are placeholders until the currency and land pricing are decided.
+-- KAITs: currency associated in-game transactions. "KTs" for short.
+Config.Currency = {
+	NAME = "KAITs",
+	SHORT = "KTs",
+	ROBUX_PER_KT = 2, -- for selling KTs with Robux later
+}
+
+-- Land. Prices are placeholders to tune once players are testing.
 Config.Land = {
-	AUCTION_DURATION_SECONDS = 3 * 24 * 60 * 60, -- 3-day land-mark window
+	-- Bidding
+	AUCTION_DURATION_SECONDS = 5 * 60 * 60, -- bidding stays open for 5 hours after land is marked
+	STUDIO_AUCTION_SECONDS = 120, -- much shorter when testing in Studio, so you can see it finish
+	MIN_BID_INCREASE = 0.05, -- a new bid must beat the top bid by at least 5%
+	LATE_BID_EXTENSION_SECONDS = 5 * 60, -- a bid in the last 5 minutes pushes the end back to 5 minutes
+	FIRST_BIDDER_REWARD = 0.02, -- if the first bidder loses, the game gives them 2% of the listed price
+	OWNER_ANSWER_SECONDS = 24 * 60 * 60, -- an owner asked for a 2% share has a day to answer, then it's KTs
 
-	-- Starting offer for a plot = its area (width x depth) x PRICE_PER_SQUARE_STUD x location bonuses
-	PRICE_PER_SQUARE_STUD = 1,
-	CORNER_BONUS = 1.25, -- corner plots touch two streets
-	PLAZA_FRONTAGE_BONUS = 1.1, -- plots facing the busy spawn plaza
-	PRICE_ROUNDING = 50, -- round prices to the nearest 50
+	-- Every new player gets this many starter KTs. Starter KTs can only be spent on land.
+	STARTER_KTS = 20000,
+
+	-- Every 10 x 10 square of land costs SQUARE_BASE_PRICE KTs, times these location bonuses:
+	SQUARE_BASE_PRICE = 500, -- a 60 x 60 area (36 squares) comes to roughly 20,000 KTs
+	STREET_FRONT_BONUS = 1.3, -- squares facing the ring road around the spawn
+	PLAZA_BONUS_MAX = 0.6, -- up to +60% for squares closest to the spawn plaza...
+	PLAZA_BONUS_RADIUS = 500, -- ...fading to nothing this many studs away
+
+	-- Smallest and largest area one player can pick at once, in squares per side
+	MIN_SQUARES_PER_SIDE = 3, -- 30 x 30 studs
+	MAX_SQUARES_PER_SIDE = 60, -- 600 x 600 studs in one go (buy more next to it for even more)
 }
 
 return table.freeze(Config)
