@@ -512,11 +512,11 @@ local function onAction()
 
 	local ok, message
 	if currentSelection then
-		ok, message = remotes.MarkLand:InvokeServer(currentSelection)
+		ok, message = Hud.invoke(remotes.MarkLand, currentSelection)
 	elseif selectedClaimId then
 		local amount = tonumber((bidBox.Text:gsub("[^%d]", "")))
 		if amount then
-			ok, message = remotes.PlaceBid:InvokeServer(selectedClaimId, amount)
+			ok, message = Hud.invoke(remotes.PlaceBid, selectedClaimId, amount)
 		else
 			ok, message = false, "Type how many KTs you want to bid."
 		end

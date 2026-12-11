@@ -1,6 +1,6 @@
 --[[
 	WalletHud
-	Shows the player's KTs in the top-right corner. Lives in StarterPlayer.StarterPlayerScripts.Client.WalletHud.
+	Shows the player's KTs at the top middle of the screen. Lives in StarterPlayer.StarterPlayerScripts.Client.WalletHud.
 	The server keeps the numbers up to date through attributes on the player (see WalletService).
 ]]
 
@@ -23,9 +23,10 @@ function WalletHud.start()
 	Hud.scale(gui)
 
 	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(1, 0)
-	frame.Position = UDim2.new(1, -16, 0, 12)
-	frame.Size = UDim2.fromOffset(230, 62)
+	-- Top middle, so it never sits under Roblox's player list (top right) or chat (top left).
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 8)
+	frame.Size = UDim2.fromOffset(220, 56)
 	frame.BackgroundColor3 = Color3.fromRGB(25, 28, 34)
 	frame.BackgroundTransparency = 0.15
 	frame.Parent = gui
@@ -36,22 +37,22 @@ function WalletHud.start()
 	local total = Instance.new("TextLabel")
 	total.Name = "Total"
 	total.Position = UDim2.fromOffset(12, 6)
-	total.Size = UDim2.new(1, -24, 0, 30)
+	total.Size = UDim2.new(1, -24, 0, 26)
 	total.BackgroundTransparency = 1
 	total.Font = Enum.Font.GothamBold
 	total.TextScaled = true
-	total.TextXAlignment = Enum.TextXAlignment.Right
+	total.TextXAlignment = Enum.TextXAlignment.Center
 	total.TextColor3 = Color3.fromRGB(255, 220, 110)
 	total.Parent = frame
 
 	local detail = Instance.new("TextLabel")
 	detail.Name = "Detail"
-	detail.Position = UDim2.fromOffset(12, 38)
+	detail.Position = UDim2.fromOffset(12, 34)
 	detail.Size = UDim2.new(1, -24, 0, 16)
 	detail.BackgroundTransparency = 1
 	detail.Font = Enum.Font.Gotham
 	detail.TextScaled = true
-	detail.TextXAlignment = Enum.TextXAlignment.Right
+	detail.TextXAlignment = Enum.TextXAlignment.Center
 	detail.TextColor3 = Color3.fromRGB(190, 190, 195)
 	detail.Parent = frame
 

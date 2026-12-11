@@ -240,6 +240,37 @@ function Hud.menuItem(button: TextButton, order: number, icon: string, hint: str
 	button.Parent = getDropdown()
 end
 
+--[[
+	Ask the server something (a RemoteFunction) without ever getting stuck: if the server doesn't
+	answer within `timeout` seconds (15 by default), this returns false and a message instead of
+	waiting forever, so buttons never stay on "Please wait...".
+]]
+function Hud.invoke(remote: RemoteFunction, ...: any): (any, any)
+	local args = table.pack(...)
+	local thread = coroutine.running()
+	local done = false
+	local function finish(first: any, second: any)
+		if not done then
+			done = true
+			task.spawn(thread, first, second)
+		end
+	end
+	task.spawn(function()
+		local ok, first, second = pcall(function()
+			return remote:InvokeServer(table.unpack(args, 1, args.n))
+		end)
+		if ok then
+			finish(first, second)
+		else
+			finish(false, "Something went wrong. Try again.")
+		end
+	end)
+	task.delay(15, function()
+		finish(false, "The game server didn't answer. Try again in a moment.")
+	end)
+	return coroutine.yield()
+end
+
 -- True while a tool is open or the menu list is showing (pop-ups stay out of the way then).
 function Hud.isToolOpen(): boolean
 	return activeClose ~= nil or (dropdown ~= nil and dropdown.Visible)

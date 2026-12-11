@@ -664,7 +664,7 @@ local function ask(remoteName: string, ...: any)
 		return
 	end
 	isBusy = true
-	local ok, message = remote:InvokeServer(...)
+	local ok, message = Hud.invoke(remote, ...)
 	isBusy = false
 	setStatus(message or "Something went wrong. Try again.", if ok then GOOD else BAD)
 	updatePreview()
