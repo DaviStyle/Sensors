@@ -15,10 +15,27 @@ local WalletHud = require(script.Parent.WalletHud)
 WalletHud.start()
 
 local BuildTool = require(script.Parent.BuildTool)
+local LandAccessUI = require(script.Parent.LandAccessUI)
 local LandPicker = require(script.Parent.LandPicker)
 local RewardPrompt = require(script.Parent.RewardPrompt)
 
 -- Only one tool open at a time
-task.spawn(LandPicker.start, { onOpen = BuildTool.close })
-task.spawn(BuildTool.start, { onOpen = LandPicker.close })
+task.spawn(LandPicker.start, {
+	onOpen = function()
+		BuildTool.close()
+		LandAccessUI.close()
+	end,
+})
+task.spawn(BuildTool.start, {
+	onOpen = function()
+		LandPicker.close()
+		LandAccessUI.close()
+	end,
+})
+task.spawn(LandAccessUI.start, {
+	onOpen = function()
+		LandPicker.close()
+		BuildTool.close()
+	end,
+})
 task.spawn(RewardPrompt.start)

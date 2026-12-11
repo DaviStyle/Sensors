@@ -56,6 +56,16 @@ Land is not cut into fixed plots. Each block is a grid of 10 × 10 stud squares,
 
 When you test in Studio, bidding lasts 2 minutes instead of 5 hours, the owner has 1 minute to answer a share request, and test data is kept apart from real players' data.
 
+### Who can come onto your land
+
+Once you own land, press **Who can come in** to choose one of three levels for each piece of land you own:
+
+- **Open** (the default): anyone can walk in and use everything.
+- **Visit only:** anyone can walk around, but only you and your guests can go into buildings, climb onto them or use things there.
+- **Private:** a see-through red wall keeps everyone else out. When someone walks up to it they can press **Ask to enter**. If you're in the same server you get a pop-up to **Allow** or **Refuse**. Allowed players go on your saved guest list, which you can edit in the same panel.
+
+People with a 2% share of your land always count as guests.
+
 ### Where the code is
 
 | File | What it does |
@@ -64,6 +74,9 @@ When you test in Studio, bidding lasts 2 minutes instead of 5 hours, the owner h
 | `src/shared/LandClaims.luau` | Overlap checks, minimum next bid, countdown text |
 | `src/server/Land/LandService.luau` | Marking, bidding and handing over land (all checked on the server) |
 | `src/server/Land/ClaimVisuals.luau` | Draws claims on the ground with their labels |
+| `src/shared/LandAccessRules.luau` | The Open / Visit only / Private rules |
+| `src/server/Land/LandAccess.luau` | Keeps people out of land they aren't allowed on, and handles asking to enter |
+| `src/client/LandAccessUI.luau` | The **Who can come in** panel, private walls and the ask/allow pop-ups |
 | `src/server/Economy/WalletService.luau` | Each player's saved KTs |
 | `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
 | `src/client/LandPicker.luau` | The **Pick land** panel |

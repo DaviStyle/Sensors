@@ -8,11 +8,14 @@
 	Each claim is a Model in Workspace.City.Land.Claims with attributes:
 		ClaimId, MinX, MinZ, MaxX, MaxZ, Status, ListPrice, TopBid, TopBidderId, TopBidderName,
 		MinNextBid, EndsAt, OwnerUserId, OwnerName, Shares,
-		and for the 2% reward: RewardUserId, RewardName, RewardAmount, RewardPercent, RewardStatus
+		for the 2% reward: RewardUserId, RewardName, RewardAmount, RewardPercent, RewardStatus,
+		and for who may come in (see LandAccessRules): Access, AllowedIds (",1,2,"), GuestsJson
 ]]
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LandAccessRules = require(ReplicatedStorage.Shared.LandAccessRules)
 local LandClaims = require(ReplicatedStorage.Shared.LandClaims)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
@@ -49,11 +52,15 @@ end
 
 local function labelText(claim: any): string
 	if claim.status == "Owned" then
+		local level = LandAccessRules.levelOf(claim)
+		local title = if level == "Open"
+			then `OWNED by {claim.ownerName}`
+			else `OWNED by {claim.ownerName}\n{LandAccessRules.NAMES[level]}`
 		local shares = sharesText(claim)
 		if shares ~= "" then
-			return `OWNED by {claim.ownerName}\nShare: {shares}`
+			return `{title}\nShare: {shares}`
 		end
-		return `OWNED by {claim.ownerName}`
+		return title
 	end
 	local left = claim.endsAt - os.time()
 	local timing = if left > 0 then `Bidding ends in {LandClaims.formatTimeLeft(left)}` else "Bidding closed"
@@ -128,6 +135,17 @@ local function buildClaim(claim: any): Model
 	model:SetAttribute("OwnerUserId", claim.ownerUserId or 0)
 	model:SetAttribute("OwnerName", claim.ownerName or "")
 	model:SetAttribute("Shares", sharesText(claim))
+	model:SetAttribute("Access", LandAccessRules.levelOf(claim))
+	local allowedIds = {}
+	for userId in LandAccessRules.allowedIds(claim) do
+		table.insert(allowedIds, tostring(userId))
+	end
+	model:SetAttribute("AllowedIds", `,{table.concat(allowedIds, ",")},`)
+	local guests = {}
+	for key, name in claim.guests or {} do
+		table.insert(guests, { userId = tonumber(key), name = name })
+	end
+	model:SetAttribute("GuestsJson", HttpService:JSONEncode(guests))
 	if claim.reward then
 		model:SetAttribute("RewardUserId", claim.reward.userId)
 		model:SetAttribute("RewardName", claim.reward.name)

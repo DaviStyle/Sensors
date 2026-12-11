@@ -260,6 +260,8 @@ local function settle(claimId: string)
 			return nil
 		end
 		claim.status = "Owned"
+		claim.access = "Open" -- the owner can change this to "Visit" or "Private"
+		claim.guests = {}
 		claim.ownerUserId = claim.topBid.userId
 		claim.ownerName = claim.topBid.name
 		claim.settledAt = os.time()
@@ -412,6 +414,32 @@ local function makeRemote(name: string): RemoteFunction
 	remote.Name = name
 	remote.Parent = folder
 	return remote
+end
+
+--[[
+	Change one claim and save it. `transform` gets the latest saved claim and returns nil to go
+	ahead, or a reason to refuse. Returns ok plus the reason or the changed claim. Used by
+	LandAccess for access levels and guest lists.
+]]
+function LandService.changeClaim(claimId: string, transform: (any) -> string?): (boolean, any)
+	local refusedFor: string? = nil
+	local ok, doc = Store.update(CLAIMS, BLOCK_KEY, function(old)
+		local claim = old and old.claims[claimId]
+		if not claim then
+			refusedFor = "That land doesn't exist any more."
+			return nil
+		end
+		refusedFor = transform(claim)
+		if refusedFor then
+			return nil
+		end
+		return old
+	end)
+	if not ok or not doc then
+		return false, refusedFor or "Couldn't save that. Try again."
+	end
+	changed(doc)
+	return true, doc.claims[claimId]
 end
 
 -- Every claim in this block, as last saved. Read-only: change claims through this service.
