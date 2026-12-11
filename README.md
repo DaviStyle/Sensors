@@ -40,6 +40,15 @@ The world is built by code, not by hand. Players spawn in a plaza in the middle 
 
 One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
 
+## Earning KTs
+
+Open the menu and press **Earn KTs**:
+
+- **Daily reward:** take free KTs once a day. Come back the next day for more: 200 KTs on day 1, rising to 1,000 KTs on day 7 and every day after. Miss a day and it starts again at day 1. A pop-up reminds you when it's ready.
+- **Delivery jobs:** press **Start a delivery** and a yellow beacon appears somewhere on the land. Get there before the time runs out (walk, or take your car) to earn 80 to 175 KTs, more for further trips. There's a short wait between jobs.
+
+All the amounts are in `Config.Earn`. They're kept small next to land prices, so land stays valuable and the Robux packs are still worth buying.
+
 ## Buying KTs with Robux
 
 Open the menu and press **Get KTs** to buy a pack of KTs with Robux. Roblox takes the payment and the game adds the KTs to your wallet; a purchase is never paid out twice. Bought KTs are normal KTs, so they can be spent on anything.

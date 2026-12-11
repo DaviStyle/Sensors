@@ -22,6 +22,28 @@ Config.Currency = {
 	is whatever the product costs on Roblox; `robux` here is only the suggested price.
 	Bought KTs are normal KTs: they can be spent on anything.
 ]]
+--[[
+	Ways to earn KTs by playing. Kept small next to land prices so land still feels valuable
+	(a square of land is about 500 KTs), and so the Robux packs stay worth buying.
+]]
+Config.Earn = {
+	-- Daily reward: come back on the next day (UTC) to move up a day; miss a day and it starts over.
+	DAILY = { 200, 300, 400, 500, 600, 800, 1000 }, -- day 1, day 2, ... day 7 and every day after
+
+	-- Delivery jobs: take a parcel to a beacon somewhere on the land. Pay grows with the distance.
+	DELIVERY = {
+		MIN_DISTANCE = 250, -- studs from the plaza
+		MAX_DISTANCE = 900,
+		BASE_PAY = 40,
+		PAY_PER_STUD = 0.15, -- so 80 to 175 KTs a delivery
+		REACH = 20, -- how close to the beacon counts as delivered
+		SECONDS_PER_STUD = 1 / 10, -- time allowed (walking pace) ...
+		EXTRA_SECONDS = 30, -- ... plus this
+		FASTEST_SPEED = 110, -- studs a second; arriving faster than this isn't paid (teleporting)
+		COOLDOWN_SECONDS = 45, -- wait between jobs
+	},
+}
+
 Config.KTShop = {
 	PACKS = {
 		{ name = "1,000 KTs", kts = 1000, robux = 25 },
