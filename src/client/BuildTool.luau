@@ -2,9 +2,10 @@
 	BuildTool
 	The "Build" menu for land you own. Lives in StarterPlayer.StarterPlayerScripts.Client.BuildTool.
 
-	The Build button appears once you own land. The menu has three tabs:
+	The Build button appears once you own land. The menu has five tabs:
 		Buildings  ready-made houses, shops, towers, trees, paving
 		Roads      road squares, zebra crossings, sidewalks, street lights, fences, benches
+		Business   ticket booth, rides, shop counter, laptop workbench (see BusinessRules)
 		Scratch    basic pieces (blocks, walls, windows, floors, pillars, roof slopes) that you
 		           stack into your own design: point at the ground or at another piece
 		Designs    save an area of your scratch pieces as a named design, then place it again
@@ -726,8 +727,8 @@ local function buildGui()
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.TextColor3 = Color3.new(1, 1, 1)
 
-	local tabs = row(panel, 2, 26, 4)
-	for order, name in { "Buildings", "Roads", "Scratch", "Designs" } do
+	local tabs = row(panel, 2, 26, 3)
+	for order, name in { "Buildings", "Roads", "Business", "Scratch", "Designs" } do
 		local button = textButton(name, name, tabs, order)
 		button.Activated:Connect(function()
 			setTab(name)

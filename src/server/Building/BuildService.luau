@@ -500,6 +500,17 @@ end
 -- For saved designs (DesignService) -----------------------------------------------------------
 
 -- Your land that fully contains `rect` (in squares), if any.
+-- Every ready-made item built in this block, as last saved. Read-only.
+function BuildService.getItems(): { [string]: any }
+	return saved.items
+end
+
+-- The drawn Model of a ready-made item, if it's drawn right now.
+function BuildService.modelOf(itemId: string): Instance?
+	local entry = drawn[`i_{itemId}`]
+	return entry and entry.instance
+end
+
 function BuildService.ownedClaimFor(userId: number, rect: LandClaims.Rect): any
 	return claimForItem(userId, rect)
 end

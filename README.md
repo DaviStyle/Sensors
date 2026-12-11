@@ -21,7 +21,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 | 3. Land system | Plot discovery, land-mark claims, 5-hour timer, bidding, ownership | Done (marking, bidding, ownership, 2% choice) |
 | 4. Construction MVP | Catalogue structures, placement, customization, plot limits | In progress (buildings, roads, colours, scratch pieces, saved designs done) |
 | 5. Persistence | Save profiles, land, structures and currency between sessions | Planned |
-| 6. Economy MVP | Test currency, purchases, one business loop, transaction history | Planned |
+| 6. Economy MVP | Test currency, purchases, one business loop, transaction history | In progress (businesses with prices, visitors and collecting done) |
 | 7. Social play | Friends, groups, collaboration, invites | Planned |
 | 8. Inactivity rules | Warnings, grace period, review before inactive land is resold | Planned |
 | 9. Test & harden | Exploit testing, data consistency, moderation, performance | Planned |
@@ -89,10 +89,11 @@ Land is saved under a region and block name (`Genesis-1/0_0`), so every server r
 
 ## Building
 
-Once you own land, a **Build** button appears. The menu has four tabs:
+Once you own land, a **Build** button appears. The menu has five tabs:
 
 - **Buildings:** ready-made small house, shop, office tower, tree and paving.
 - **Roads:** road squares (they join up when placed side by side), zebra crossings, sidewalks, street lights, fences and benches.
+- **Business:** a ticket booth, shop counter or laptop workbench starts a business (see [Businesses](#businesses)). Rides (Ferris wheel, carousel, slide) make an amusement park better.
 - **Scratch:** basic pieces (block, wall, window, floor, pillar, roof slope) for your own designs. Point at the ground or at another piece and click to stack them, up to 80 studs high.
 - **Designs:** your own templates. Type a name, press **+ Save an area** and drag over scratch pieces you built to save them as a design. Pick a saved design to place a copy anywhere on land you own, turned any way you like (press **R**). With **Remove** on, clicking a design in the list deletes it. You can keep up to 12 designs of up to 300 pieces each, and they go with you to any land you own.
 
@@ -107,6 +108,31 @@ The server checks everything: you can only build inside land you own, ready-made
 | `src/server/Building/StructureModels.luau` | What each building, road piece and scratch piece looks like |
 | `src/server/Building/DesignService.luau` | Saving, listing, placing and deleting your own designs |
 | `src/client/BuildTool.luau` | The **Build** menu and the preview |
+
+## Businesses
+
+Build a business on your land and it earns KTs, even while you're away:
+
+| Build this | To start | Customers buy | Contract (price range) | Made better by |
+| --- | --- | --- | --- | --- |
+| Ticket booth | Amusement park | a ticket | 5 to 80 KTs | Ferris wheel, carousel, slide, benches, trees |
+| Shop counter | Shop | a snack | 2 to 40 KTs | a Shop building, more counters, benches, trees |
+| Laptop workbench | Laptop company | a laptop | 100 to 900 KTs | more workbenches, an office tower |
+
+One business of each kind per piece of land. How it earns:
+
+- **City visitors** come every 5 minutes (every 20 seconds when testing in Studio). They're shared between all businesses of the same kind. Cheaper and better businesses pull in more of them, so a high price earns more per customer but brings fewer customers, like real life.
+- **Real players** can walk up to the counter and buy (normal KTs only; starter KTs are just for land).
+- The game keeps **10%** of every sale. The rest waits at the business until the owner presses **Collect**.
+- If no server was running for a while, missed visitors are paid when one starts again (up to 12 hours).
+
+Press **Businesses** (top right) to set your prices, see your visitors and collect your earnings. The **Places to visit** tab lists every business you're allowed into, cheapest first, with a **Go** button.
+
+| File | What it does |
+| --- | --- |
+| `src/shared/BusinessRules.luau` | The kinds of business, price contracts and how visitors choose |
+| `src/server/Economy/BusinessService.luau` | Visitor rounds, buying, prices and collecting (all on the server), and saving |
+| `src/client/BusinessUI.luau` | The **Businesses** panel |
 
 ## Tech stack
 

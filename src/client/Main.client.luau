@@ -15,6 +15,7 @@ local WalletHud = require(script.Parent.WalletHud)
 WalletHud.start()
 
 local BuildTool = require(script.Parent.BuildTool)
+local BusinessUI = require(script.Parent.BusinessUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
 local LandPicker = require(script.Parent.LandPicker)
 local RewardPrompt = require(script.Parent.RewardPrompt)
@@ -24,18 +25,28 @@ task.spawn(LandPicker.start, {
 	onOpen = function()
 		BuildTool.close()
 		LandAccessUI.close()
+		BusinessUI.close()
 	end,
 })
 task.spawn(BuildTool.start, {
 	onOpen = function()
 		LandPicker.close()
 		LandAccessUI.close()
+		BusinessUI.close()
 	end,
 })
 task.spawn(LandAccessUI.start, {
 	onOpen = function()
 		LandPicker.close()
 		BuildTool.close()
+		BusinessUI.close()
+	end,
+})
+task.spawn(BusinessUI.start, {
+	onOpen = function()
+		LandPicker.close()
+		BuildTool.close()
+		LandAccessUI.close()
 	end,
 })
 task.spawn(RewardPrompt.start)

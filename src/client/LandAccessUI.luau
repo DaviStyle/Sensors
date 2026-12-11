@@ -401,7 +401,7 @@ local function buildGui()
 
 	guestList = Instance.new("Frame")
 	guestList.LayoutOrder = 6
-	guestList.Size = UDim2.new(1, 0, 0, 0)
+	guestList.Size = UDim2.fromScale(1, 0)
 	guestList.AutomaticSize = Enum.AutomaticSize.Y
 	guestList.BackgroundTransparency = 1
 	guestList.Parent = panel

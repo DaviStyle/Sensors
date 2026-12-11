@@ -124,6 +124,24 @@ function WalletService.give(userId: number, spend: Spend, reason: string): boole
 	return false
 end
 
+-- Take `amount` normal KTs (never starter KTs) to buy something. Returns true if paid.
+function WalletService.spend(userId: number, amount: number, reason: string): boolean
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		if current.kts < amount then
+			return nil
+		end
+		current.kts -= amount
+		return current
+	end)
+	if ok and wallet then
+		print(`[Wallet] {userId} spent {amount} KTs ({reason})`)
+		changed(userId, wallet)
+		return true
+	end
+	return false
+end
+
 function WalletService.addPlot(userId: number)
 	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
 		local current: Wallet = old or newWallet()

@@ -17,7 +17,7 @@ local BuildCatalog = {}
 export type Item = {
 	id: string,
 	name: string,
-	category: string, -- "Buildings" or "Roads"
+	category: string, -- "Buildings", "Roads" or "Business"
 	size: Vector2, -- squares wide (east-west) x squares deep (north-south) before turning
 	height: number, -- studs, for the placement preview
 	color: number, -- default COLORS index for the main parts
@@ -100,12 +100,23 @@ BuildCatalog.items = {
 	StreetLight = item("StreetLight", "Street light", "Roads", 1, 1, 14, 11, 5, 6),
 	Fence = item("Fence", "Fence", "Roads", 1, 1, 4, 12, 12, 4),
 	Bench = item("Bench", "Bench", "Roads", 1, 1, 3, 12, 11, 4),
+	-- Businesses (see BusinessRules): a counter starts one, the rest make it better
+	TicketBooth = item("TicketBooth", "Ticket booth", "Business", 1, 1, 9, 3, 5, 1),
+	FerrisWheel = item("FerrisWheel", "Ferris wheel", "Business", 3, 3, 30, 1, 3, 6),
+	Carousel = item("Carousel", "Carousel", "Business", 2, 2, 10, 5, 3, 1),
+	Slide = item("Slide", "Slide", "Business", 2, 1, 8, 7, 5, 1),
+	ShopCounter = item("ShopCounter", "Shop counter", "Business", 1, 1, 5, 12, 6, 4),
+	Workbench = item("Workbench", "Laptop workbench", "Business", 1, 1, 5, 10, 8, 6),
 } :: { [string]: Item }
 
 -- The order buttons appear in, per tab
 BuildCatalog.CATEGORIES = {
 	{ name = "Buildings", items = { "House", "Shop", "Tower", "Tree", "Paving" } },
 	{ name = "Roads", items = { "Road", "Crossing", "Sidewalk", "StreetLight", "Fence", "Bench" } },
+	{
+		name = "Business",
+		items = { "TicketBooth", "FerrisWheel", "Carousel", "Slide", "ShopCounter", "Workbench" },
+	},
 }
 
 BuildCatalog.pieces = {

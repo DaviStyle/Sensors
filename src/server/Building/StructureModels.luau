@@ -177,6 +177,97 @@ local builders: { [string]: (Model) -> () } = {
 			part(model, "Leg", Vector3.new(0.4, 1.6, 1.8), Vector3.new(x, 0.8, 0), "Trim")
 		end
 	end,
+
+	-- Businesses. The counter part of each business is named "Counter": customers buy there.
+	TicketBooth = function(model)
+		part(model, "Booth", Vector3.new(6, 7, 6), Vector3.new(0, 3.5, 0.5), "Main")
+		local counter = part(model, "Counter", Vector3.new(6.4, 1, 1.6), Vector3.new(0, 3.5, -3.1), "Trim")
+		counter.Material = Enum.Material.Wood
+		local hatch = part(model, "Hatch", Vector3.new(4, 2.5, 0.3), Vector3.new(0, 5.3, -2.55))
+		fixed(hatch, Color3.fromRGB(30, 30, 35), Enum.Material.SmoothPlastic)
+		part(model, "Roof", Vector3.new(7.5, 0.6, 7.5), Vector3.new(0, 7.3, 0.25), "Trim")
+		local board = part(model, "SignBoard", Vector3.new(6, 1.6, 0.4), Vector3.new(0, 8.4, -2.8))
+		fixed(board, Color3.fromRGB(40, 45, 55), Enum.Material.SmoothPlastic)
+		sign(board, "TICKETS")
+	end,
+
+	FerrisWheel = function(model)
+		part(model, "Platform", Vector3.new(26, 0.6, 12), Vector3.new(0, 0.3, 0), "Trim")
+		for _, z in { -2.5, 2.5 } do
+			for _, side in { -1, 1 } do
+				local leg = part(model, "Leg", Vector3.new(1, 16, 1), Vector3.new(side * 5, 8, z), "Main")
+				leg.CFrame = CFrame.new(side * 3, 8, z) * CFrame.Angles(0, 0, side * math.rad(-20))
+			end
+		end
+		local hub = part(model, "Hub", Vector3.new(2, 2, 6), Vector3.new(0, 15, 0), "Main")
+		hub.Material = Enum.Material.Metal
+		local radius = 12
+		for i = 0, 7 do
+			local angle = i * math.pi / 4
+			local spoke = part(model, "Spoke", Vector3.new(0.5, radius, 0.5), Vector3.zero, "Main")
+			spoke.CFrame = CFrame.new(0, 15, -2) * CFrame.Angles(0, 0, angle) * CFrame.new(0, radius / 2, 0)
+			local cabin = part(model, "Cabin", Vector3.new(2.4, 2.4, 2.4), Vector3.zero, "Trim")
+			cabin.Position = Vector3.new(-math.sin(angle) * radius, 15 + math.cos(angle) * radius, -2)
+		end
+		local rim = part(model, "Rim", Vector3.new(1, radius * 2 + 1, radius * 2 + 1), Vector3.new(0, 15, -2), "Main")
+		rim.Shape = Enum.PartType.Cylinder
+		rim.Transparency = 0.6
+		rim.CFrame = CFrame.new(0, 15, -2) * CFrame.Angles(0, math.pi / 2, 0)
+	end,
+
+	Carousel = function(model)
+		local base = part(model, "Base", Vector3.new(1, 17, 17), Vector3.new(0, 0.5, 0), "Trim")
+		base.Shape = Enum.PartType.Cylinder
+		base.CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		part(model, "Pole", Vector3.new(1.2, 8, 1.2), Vector3.new(0, 5, 0), "Main")
+		local roof = part(model, "Roof", Vector3.new(1, 18, 18), Vector3.new(0, 9, 0), "Main")
+		roof.Shape = Enum.PartType.Cylinder
+		roof.CFrame = CFrame.new(0, 9, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		for i = 0, 5 do
+			local angle = i * math.pi / 3
+			local x, z = math.cos(angle) * 6, math.sin(angle) * 6
+			part(model, "HorsePole", Vector3.new(0.3, 8, 0.3), Vector3.new(x, 5, z), "Trim")
+			part(model, "Horse", Vector3.new(1, 1.6, 2.6), Vector3.new(x, 3, z), "Trim").CFrame = CFrame.new(x, 3, z)
+				* CFrame.Angles(0, -angle, 0)
+		end
+	end,
+
+	Slide = function(model)
+		part(model, "Tower", Vector3.new(4, 6, 4), Vector3.new(-6, 3, 0), "Main")
+		part(model, "Ladder", Vector3.new(0.4, 6, 3), Vector3.new(-8.2, 3, 0), "Trim")
+		local chute = part(model, "Chute", Vector3.new(11, 0.5, 3), Vector3.zero, "Trim")
+		chute.CFrame = CFrame.new(1.5, 3, 0) * CFrame.Angles(0, 0, math.rad(-28))
+	end,
+
+	ShopCounter = function(model)
+		local counter = part(model, "Counter", Vector3.new(7, 3.4, 2.5), Vector3.new(0, 1.7, -1.5), "Main")
+		counter.Material = Enum.Material.WoodPlanks
+		part(model, "Top", Vector3.new(7.4, 0.3, 2.9), Vector3.new(0, 3.55, -1.5), "Trim")
+		part(model, "Shelf", Vector3.new(7, 5, 1.5), Vector3.new(0, 2.5, 3.5), "Main")
+		for i = -2, 2 do
+			local snack = part(model, "Snack", Vector3.new(0.8, 0.8, 0.8), Vector3.new(i * 1.3, 3.8, 3.1))
+			fixed(snack, Color3.fromHSV((i + 2) / 5, 0.7, 0.95), Enum.Material.SmoothPlastic)
+		end
+	end,
+
+	Workbench = function(model)
+		local counter = part(model, "Counter", Vector3.new(7, 0.6, 3.5), Vector3.new(0, 3, 0), "Main")
+		counter.Material = Enum.Material.Wood
+		for _, x in { -3, 3 } do
+			for _, z in { -1.4, 1.4 } do
+				part(model, "Leg", Vector3.new(0.5, 2.7, 0.5), Vector3.new(x, 1.35, z), "Trim")
+			end
+		end
+		local base = part(model, "LaptopBase", Vector3.new(2.6, 0.2, 1.8), Vector3.new(-1, 3.4, -0.2))
+		fixed(base, Color3.fromRGB(180, 185, 195), Enum.Material.Metal)
+		local screen = part(model, "LaptopScreen", Vector3.new(2.6, 1.7, 0.15), Vector3.zero)
+		fixed(screen, Color3.fromRGB(40, 120, 220), Enum.Material.Neon)
+		screen.CFrame = CFrame.new(-1, 4.25, 0.7) * CFrame.Angles(math.rad(-12), 0, 0)
+		for i = 0, 2 do
+			local box = part(model, "Box", Vector3.new(1.6, 1, 1.6), Vector3.new(2 + (i % 2) * 0.3, 3.8 + i, 0))
+			fixed(box, Color3.fromRGB(170, 130, 90), Enum.Material.Cardboard)
+		end
+	end,
 }
 
 -- Apply a player's colours and material to every part with a role.
