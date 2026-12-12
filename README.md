@@ -29,7 +29,7 @@ Instead of a huge pre-made map full of NPCs, Project Genesis starts as a mostly 
 
 ## The city
 
-The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 2,200 × 2,200 studs for now), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought.
+The world is built by code, not by hand. Players spawn in a plaza in the middle with a ring road around it. **Everything else is one big joined stretch of land for sale** (about 5,000 × 5,000 studs, a minute's drive across), with no streets cutting it up: players buy as much as they like and design their own roads. Only the plaza and its ring road can't be bought. A highway runs all the way round the outside of the land, and a wall past it stops anyone driving or falling off the edge. The map size is `CityLayout.AREAS`.
 
 - `src/shared/CityLayout.luau` holds the measurements: how big the world is (`AREAS`), the plaza and its road. Change a number, press Play, and the world is rebuilt to match.
 - `src/server/City/CityBuilder.luau` turns those numbers into the plaza, the ring road, street lights and the land inside `Workspace.City` every time the server starts.
@@ -39,6 +39,36 @@ The world is built by code, not by hand. Players spawn in a plaza in the middle 
 ## The screen
 
 One small **Menu** button sits at the bottom middle. It opens a list of every tool: **Buy land**, **Build** (once you own land), **Businesses** and **My land** (who can come in, spots and offers). Only one tool is open at a time; its panel opens on the right and the Menu button turns into **Close**, so nothing overlaps. On small screens (phones, or a small Studio window) everything shrinks to fit. The layout lives in `src/client/Hud.luau`.
+
+## Day and night
+
+The sun moves across the sky: a full day takes 20 real minutes (14 of daytime, 6 of night). In the evening the street lamps, building lamps and street light pieces switch on, and they go off in the morning. To make another lamp do this, give its part the tag `NightLight`. The timings are in `Config.DayNight`.
+
+The spawn plaza has benches you can sit on and trees in flower planters.
+
+## Earning KTs
+
+Open the menu and press **Earn KTs**:
+
+- **Daily reward:** take free KTs once a day. Come back the next day for more: 200 KTs on day 1, rising to 1,000 KTs on day 7 and every day after. Miss a day and it starts again at day 1. A pop-up reminds you when it's ready.
+- **Delivery jobs:** press **Start a delivery** and a yellow beacon appears somewhere on the land. Get there before the time runs out (walk, or take your car) to earn 80 to 340 KTs, more for further trips. There's a short wait between jobs.
+
+All the amounts are in `Config.Earn`. They're kept small next to land prices, so land stays valuable and the Robux packs are still worth buying.
+
+## Avatar store
+
+Open the menu and press **Avatar store**:
+
+- **Outfit:** pick a shirt colour and a trousers colour, then press **Put on this outfit** (100 KTs). **My own clothes** puts your normal Roblox outfit back for free.
+- **Hats:** a cap, shades, headphones, a top hat and a crown, from 500 to 5,000 KTs. Buy a hat once and it's yours: wear it or take it off whenever you like.
+
+Your look is saved and comes back every time you join. Prices are in `Config.Avatar`, and the hats are built in `Shared/AvatarItems`. Starter KTs can't be spent here (they're for land).
+
+## Buying KTs with Robux
+
+Open the menu and press **Get KTs** to buy a pack of KTs with Robux. Roblox takes the payment and the game adds the KTs to your wallet; a purchase is never paid out twice. Bought KTs are normal KTs, so they can be spent on anything.
+
+The packs are listed in `Config.KTShop.PACKS`. Each one needs a **developer product with exactly the same name** (for example `5,000 KTs`) in the Creator Dashboard under the game's Monetization > Developer Products. The game finds them by name when a server starts, and the price players see is the one set there. A pack with no matching product simply isn't shown.
 
 ## Vehicles
 
@@ -120,7 +150,7 @@ Stand on (or next to) land someone else owns and press **Offer to buy this land*
 
 All the numbers (prices, bidding time, the 2% reward, starter KTs) live in `Config.Land` in `src/shared/Config.luau`.
 
-Land is saved under a region and block name (`Genesis-1/open-1`), so every server running a region shares the same land, ready for the world to grow into many regions.
+Land is saved under a region and block name (`Genesis-1/open-2`; `open-1` was the old, smaller map), so every server running a region shares the same land, ready for the world to grow into many regions.
 
 ## Building
 

@@ -29,7 +29,11 @@ export type Wallet = {
 	kts: number,
 	starterKts: number,
 	plotsOwned: number,
+	receipts: { string }?, -- the last Robux purchases already paid out, so none is paid twice
+	daily: { day: number, streak: number }?, -- the last day the daily reward was taken
 }
+
+local MAX_RECEIPTS = 100
 
 -- How a land payment was split between the two pots, so a refund can go back the same way.
 export type Spend = {
@@ -162,6 +166,81 @@ function WalletService.removePlot(userId: number)
 	if ok and wallet then
 		changed(userId, wallet)
 	end
+end
+
+--[[
+	Pay out a Robux purchase of `kts` KTs, once. Roblox can send the same purchase more than once,
+	so the purchase id is saved in the wallet in the same save as the KTs.
+	Returns "granted", "already" (paid before), or "failed" (try again later).
+]]
+function WalletService.grantPurchase(userId: number, purchaseId: string, kts: number): string
+	local result = "failed"
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		local receipts = current.receipts or {}
+		if table.find(receipts, purchaseId) then
+			result = "already"
+			return nil
+		end
+		table.insert(receipts, purchaseId)
+		while #receipts > MAX_RECEIPTS do
+			table.remove(receipts, 1)
+		end
+		current.receipts = receipts
+		current.kts += kts
+		result = "granted"
+		return current
+	end)
+	if not ok then
+		return "failed"
+	end
+	if result == "granted" and wallet then
+		print(`[Wallet] {userId} bought {kts} KTs (purchase {purchaseId})`)
+		changed(userId, wallet)
+	end
+	return result
+end
+
+--[[
+	Take today's daily reward. `today` is a day number (os.time() // 86400); `rewards` lists the pay
+	for day 1, 2, 3...; past the end it stays at the last one.
+	Returns "granted" (with the KTs and the streak day), "already" (with the streak day), or "failed".
+]]
+function WalletService.claimDaily(userId: number, today: number, rewards: { number }): (string, number, number)
+	local result, amount, streak = "failed", 0, 0
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		local last = current.daily
+		if last and last.day == today then
+			result, amount, streak = "already", 0, last.streak
+			return nil
+		end
+		streak = if last and last.day == today - 1 then last.streak + 1 else 1
+		amount = rewards[math.min(streak, #rewards)]
+		current.daily = { day = today, streak = streak }
+		current.kts += amount
+		result = "granted"
+		return current
+	end)
+	if not ok then
+		return "failed", 0, 0
+	end
+	if result == "granted" and wallet then
+		print(`[Wallet] {userId} took the day {streak} daily reward: {amount} KTs`)
+		changed(userId, wallet)
+	end
+	return result, amount, streak
+end
+
+-- What the daily reward looks like for this player right now: ready?, streak day if taken now, KTs.
+function WalletService.dailyStatus(userId: number, today: number, rewards: { number }): (boolean, number, number)
+	local ok, wallet = Store.get(WALLETS, keyFor(userId))
+	local last = ok and wallet and wallet.daily
+	if last and last.day == today then
+		return false, last.streak, rewards[math.min(last.streak, #rewards)]
+	end
+	local streak = if last and last.day == today - 1 then last.streak + 1 else 1
+	return true, streak, rewards[math.min(streak, #rewards)]
 end
 
 function WalletService.start()

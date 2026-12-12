@@ -7,20 +7,81 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.13.0"
+Config.VERSION = "0.17.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
 	NAME = "KAITs",
 	SHORT = "KTs",
-	ROBUX_PER_KT = 2, -- for selling KTs with Robux later
+}
+
+--[[
+	KT packs players can buy with Robux (Roblox developer products). Each pack needs a developer
+	product with exactly this name in the Creator Dashboard (Monetization > Developer Products);
+	the game finds them by name, so no ids need copying here. The Robux price shown in the game
+	is whatever the product costs on Roblox; `robux` here is only the suggested price.
+	Bought KTs are normal KTs: they can be spent on anything.
+]]
+--[[
+	Ways to earn KTs by playing. Kept small next to land prices so land still feels valuable
+	(a square of land is about 500 KTs), and so the Robux packs stay worth buying.
+]]
+Config.Earn = {
+	-- Daily reward: come back on the next day (UTC) to move up a day; miss a day and it starts over.
+	DAILY = { 200, 300, 400, 500, 600, 800, 1000 }, -- day 1, day 2, ... day 7 and every day after
+
+	-- Delivery jobs: take a parcel to a beacon somewhere on the land. Pay grows with the distance.
+	DELIVERY = {
+		MIN_DISTANCE = 250, -- studs from the plaza
+		MAX_DISTANCE = 2000,
+		BASE_PAY = 40,
+		PAY_PER_STUD = 0.15, -- so 80 to 340 KTs a delivery
+		REACH = 20, -- how close to the beacon counts as delivered
+		SECONDS_PER_STUD = 1 / 10, -- time allowed (walking pace) ...
+		EXTRA_SECONDS = 30, -- ... plus this
+		FASTEST_SPEED = 130, -- studs a second; arriving faster than this isn't paid (teleporting)
+		COOLDOWN_SECONDS = 45, -- wait between jobs
+	},
+}
+
+-- Day and night. Lamps tagged "NightLight" switch on in the evening and off in the morning.
+Config.DayNight = {
+	DAY_MINUTES = 14, -- real minutes from 6 am to 6 pm
+	NIGHT_MINUTES = 6, -- real minutes from 6 pm to 6 am
+	START_HOUR = 9, -- the time when a server starts
+	LIGHTS_ON = 17.8, -- lamps come on at about 5:50 pm...
+	LIGHTS_OFF = 6.4, -- ...and go off at about 6:25 am
+}
+
+-- The avatar store. Prices are in normal KTs (starter KTs are for land only).
+Config.Avatar = {
+	OUTFIT_PRICE = 100, -- each time you put on a new shirt and trousers colour
+	-- Colours to pick from, by their number in BuildCatalog.COLORS
+	COLORS = { 1, 11, 10, 3, 4, 5, 6, 14, 7, 13, 8, 17, 9, 15, 12, 18 },
+	-- Hats: buy once, then wear or take off for free. Their look is in Shared.AvatarItems.
+	HATS = {
+		{ id = "Cap", name = "Cap", price = 500 },
+		{ id = "Shades", name = "Shades", price = 800 },
+		{ id = "Headphones", name = "Headphones", price = 1200 },
+		{ id = "TopHat", name = "Top hat", price = 1500 },
+		{ id = "Crown", name = "Crown", price = 5000 },
+	},
+}
+
+Config.KTShop = {
+	PACKS = {
+		{ name = "1,000 KTs", kts = 1000, robux = 25 },
+		{ name = "5,000 KTs", kts = 5000, robux = 100 },
+		{ name = "12,000 KTs", kts = 12000, robux = 200 },
+		{ name = "30,000 KTs", kts = 30000, robux = 450 },
+	},
 }
 
 -- Vehicles players can take out from the menu (free for now). Speeds are studs per second; turn is
 -- how fast it turns at full steering, in turns of the wheel per second (radians).
 Config.Vehicles = {
-	Car = { name = "Car", maxSpeed = 70, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
-	Bike = { name = "Bike", maxSpeed = 55, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
+	Car = { name = "Car", maxSpeed = 95, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
+	Bike = { name = "Bike", maxSpeed = 80, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
 	HOVER = 1.1, -- studs between the bottom of a vehicle and the ground, so it rolls over kerbs
 	ORDER = { "Car", "Bike" },
 }
