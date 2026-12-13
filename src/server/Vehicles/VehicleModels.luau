@@ -1,6 +1,6 @@
 --[[
 	VehicleModels
-	Builds what the car and the bike look like, out of plain parts.
+	Builds what the car, the bike and the plane look like, out of plain parts.
 	Lives in ServerScriptService.Server.Vehicles.VehicleModels.
 
 	Every vehicle is a Model facing north (-Z). Its "Base" part is the only part that touches
@@ -210,6 +210,87 @@ local builders: { [string]: (Model, Color3) -> () } = {
 		seat.Parent = model
 	end,
 }
+
+local function seatAt(model: Model, name: string, className: string, cframe: CFrame): Seat | VehicleSeat
+	local seat = Instance.new(className) :: any
+	seat.Name = name
+	seat.Size = Vector3.new(2, 0.4, 2)
+	seat.CFrame = cframe
+	seat.Transparency = 1
+	seat.CanCollide = false
+	seat.Massless = true
+	if className == "VehicleSeat" then
+		seat.MaxSpeed = 0
+		seat.Torque = 0
+		seat.HeadsUpDisplay = false
+	end
+	seat.Parent = model
+	return seat
+end
+
+builders.Plane = function(model, color)
+	local h = 0
+	base(model, Vector3.new(4.4, 1.2, 18))
+	-- Wheels: one at the nose, two under the wings
+	wheel(model, 0, h + 0.9, -6.5, 0.9, 0.6)
+	for _, x in { -2.8, 2.8 } do
+		wheel(model, x, h + 0.9, 1.5, 0.9, 0.7)
+		part(model, "Strut", Vector3.new(0.3, 1.6, 0.3), CFrame.new(x * 0.8, h + 1.8, 1.5), DARK, Enum.Material.Metal)
+	end
+	part(model, "Strut", Vector3.new(0.3, 1.6, 0.3), CFrame.new(0, h + 1.8, -6.5), DARK, Enum.Material.Metal)
+
+	-- Body
+	part(model, "Fuselage", Vector3.new(4.2, 3.6, 16), CFrame.new(0, h + 3.8, 0), color).Reflectance = 0.1
+	part(model, "Belly", Vector3.new(3.6, 0.6, 15), CFrame.new(0, h + 1.9, 0), Color3.fromRGB(235, 235, 240))
+	local nose = part(model, "Nose", Vector3.new(3.4, 3, 2.4), CFrame.new(0, h + 3.7, -9.2), color)
+	nose.Reflectance = 0.1
+	local hub = part(
+		model,
+		"Spinner",
+		Vector3.new(1.2, 1.4, 1.4),
+		CFrame.new(0, h + 3.7, -10.8) * CFrame.Angles(0, math.pi / 2, 0),
+		DARK,
+		Enum.Material.Metal
+	)
+	hub.Shape = Enum.PartType.Cylinder
+	part(model, "Propeller", Vector3.new(0.4, 7.5, 0.25), CFrame.new(0, h + 3.7, -11.3), DARK, Enum.Material.Metal)
+	part(model, "Cockpit", Vector3.new(3.4, 1.8, 4.6), CFrame.new(0, h + 6.4, -3), GLASS, Enum.Material.Glass).Transparency =
+		0.45
+	part(model, "TailCone", Vector3.new(2.6, 2.4, 4), CFrame.new(0, h + 4.2, 9.5), color)
+
+	-- Wings, tail and lights
+	part(model, "Wing", Vector3.new(28, 0.5, 5), CFrame.new(0, h + 3.4, -1), color)
+	part(model, "WingStripe", Vector3.new(28.1, 0.52, 1), CFrame.new(0, h + 3.4, 0.6), Color3.new(1, 1, 1))
+	part(model, "Tailplane", Vector3.new(10, 0.4, 3), CFrame.new(0, h + 4.8, 10), color)
+	part(model, "Fin", Vector3.new(0.4, 4.4, 3.4), CFrame.new(0, h + 7.4, 10.2), color)
+	light(
+		model,
+		"LeftLight",
+		Vector3.new(0.6, 0.6, 0.6),
+		CFrame.new(-14, h + 3.4, -1),
+		Color3.fromRGB(230, 40, 40),
+		false
+	)
+	light(
+		model,
+		"RightLight",
+		Vector3.new(0.6, 0.6, 0.6),
+		CFrame.new(14, h + 3.4, -1),
+		Color3.fromRGB(40, 220, 80),
+		false
+	)
+	light(
+		model,
+		"Headlight",
+		Vector3.new(1, 0.5, 0.2),
+		CFrame.new(0, h + 2.6, -10.3),
+		Color3.fromRGB(255, 250, 225),
+		true
+	)
+
+	seatAt(model, "DriverSeat", "VehicleSeat", CFrame.new(0, h + 4.4, -3))
+	seatAt(model, "PassengerSeat", "Seat", CFrame.new(0, h + 4.4, 1))
+end
 
 -- A new vehicle Model at the origin, facing north, all parts welded to its Base. Not parented yet.
 function VehicleModels.build(kind: string, color: Color3): Model

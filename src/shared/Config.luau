@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.17.0"
+Config.VERSION = "0.18.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -82,8 +82,21 @@ Config.KTShop = {
 Config.Vehicles = {
 	Car = { name = "Car", maxSpeed = 95, reverseSpeed = 22, accel = 28, brake = 60, turn = 1.7 },
 	Bike = { name = "Bike", maxSpeed = 80, reverseSpeed = 12, accel = 34, brake = 60, turn = 2.3 },
+	-- The plane: speed up on the ground, and once it's past `takeoff` speed, R (or the Up button)
+	-- climbs and F (or Down) dives. Too slow in the air and it sinks back down.
+	Plane = {
+		name = "Plane",
+		maxSpeed = 170,
+		reverseSpeed = 0,
+		accel = 24,
+		brake = 40,
+		turn = 0.8,
+		takeoff = 60,
+		climb = 45, -- studs a second up or down
+		maxHeight = 700,
+	},
 	HOVER = 1.1, -- studs between the bottom of a vehicle and the ground, so it rolls over kerbs
-	ORDER = { "Car", "Bike" },
+	ORDER = { "Car", "Bike", "Plane" },
 }
 
 -- Land. Prices are placeholders to tune once players are testing.

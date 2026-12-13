@@ -74,6 +74,8 @@ The packs are listed in `Config.KTShop.PACKS`. Each one needs a **developer prod
 
 Open the menu and press **Vehicles** to take out a **car** or a **bike** in the colour you like. It appears next to you. Walk up to it and press **E** to drive (W A S D or the arrow keys), and **Space** to get out. Only you can drive your vehicle, but a friend can press E on your car to ride in the passenger seat. You can have one vehicle out at a time; taking out another puts the old one away. Vehicles are free for now and go away when you leave. The speeds live in `Config.Vehicles`.
 
+**Planes:** take out a plane from the same menu (it needs an open spot, so walk onto the land first). Press **E** to get in, hold **W** to speed up, and once you're going fast enough press **R** (or the **Up** button) to take off. **F** (or **Down**) dives, **A/D** turn and the plane leans into the turn, and **S** slows down. Fly too slowly and it sinks gently back to the ground. Get out on the ground with **Space**; jumping out in the air puts the plane away. Planes can't fly past the highway at the edge of the map. Their numbers are in `Config.Vehicles.Plane`.
+
 ## Land and KTs
 
 The game's money is **KAITs** ("currency associated in-game transactions"), **KTs** for short. Every new player gets **20,000 starter KTs**, which can only be spent on land.

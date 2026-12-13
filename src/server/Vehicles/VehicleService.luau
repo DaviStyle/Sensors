@@ -1,6 +1,6 @@
 --[[
 	VehicleService
-	Lets players take out a car or a bike from the menu and drive it anywhere.
+	Lets players take out a car, a bike or a plane from the menu and drive (or fly) it anywhere.
 	Lives in ServerScriptService.Server.Vehicles.VehicleService.
 
 	- Each player has at most one vehicle out. Taking out another one puts the old one away.
@@ -72,6 +72,23 @@ local function watchSeat(model: Model, owner: Player)
 		if not humanoid then
 			local leaving = lastDriver
 			lastDriver = nil
+			-- A plane left up in the air is put away (nobody can reach it there).
+			if model:GetAttribute("Kind") == "Plane" then
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.FilterDescendantsInstances = { model, folder }
+				local below = workspace:Raycast(root.Position, Vector3.new(0, -20, 0), params)
+				if not below then
+					if leaving then
+						leaving.Sit = false
+					end
+					if vehicles[owner] == model then
+						vehicles[owner] = nil
+					end
+					model:Destroy()
+					return
+				end
+			end
 			park(model)
 			if leaving then
 				stepOut(model, seat, leaving)
@@ -134,9 +151,12 @@ local function findSpot(player: Player, size: Vector3): CFrame?
 	boxParams.FilterType = Enum.RaycastFilterType.Exclude
 	boxParams.FilterDescendantsInstances = skip
 
-	for _, offset in { 10, -10, 0 } do
-		for _, sideways in { 0, 9, -9 } do
-			local guess = root.Position + forward * (if offset == 0 then 10 else offset) + right * sideways
+	-- Bigger vehicles (the plane) need to stand further away
+	local reach = math.max(10, size.Z / 2 + 4)
+	local side = math.max(9, size.X / 2 + 3)
+	for _, offset in { reach, -reach, 0 } do
+		for _, sideways in { 0, side, -side } do
+			local guess = root.Position + forward * (if offset == 0 then reach else offset) + right * sideways
 			local hit = workspace:Raycast(guess + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), ignore)
 			if hit then
 				local ground = hit.Position.Y
@@ -175,7 +195,7 @@ end
 
 local function spawnVehicle(player: Player, kind: any, colorIndex: any): (boolean, string)
 	if type(kind) ~= "string" or not VehicleModels.has(kind) then
-		return false, "Pick a car or a bike."
+		return false, "Pick a car, a bike or a plane."
 	end
 	local colors = BuildCatalog.COLORS
 	local index = if type(colorIndex) == "number" and colors[colorIndex] then colorIndex else 8
@@ -222,6 +242,18 @@ local function spawnVehicle(player: Player, kind: any, colorIndex: any): (boolea
 	angular.MaxTorque = 4e6
 	angular.AngularVelocity = Vector3.zero
 	angular.Parent = root
+	if kind == "Plane" then
+		-- Planes lean into turns and tip up and down, so they're steered by a target angle instead
+		angular.Enabled = false
+		local align = Instance.new("AlignOrientation")
+		align.Name = "Align"
+		align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		align.Attachment0 = attachment
+		align.MaxTorque = 4e7
+		align.Responsiveness = 18
+		align.CFrame = root.CFrame.Rotation
+		align.Parent = root
+	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "DrivePrompt"
@@ -254,6 +286,10 @@ local function spawnVehicle(player: Player, kind: any, colorIndex: any): (boolea
 	model.Parent = folder
 	vehicles[player] = model
 	watchSeat(model, player)
+	if kind == "Plane" then
+		return true,
+			"Here's your plane! Press E to get in. Hold W to speed up, then R to take off. Space gets out (on the ground!)."
+	end
 	return true,
 		`Here's your {string.lower(Config.Vehicles[kind].name)}! Walk up to it and press E to drive. Space gets out.`
 end
