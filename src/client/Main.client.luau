@@ -19,6 +19,7 @@ local BuildTool = require(script.Parent.BuildTool)
 local BusinessUI = require(script.Parent.BusinessUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
 local EarnUI = require(script.Parent.EarnUI)
+local FoodUI = require(script.Parent.FoodUI)
 local KTShopUI = require(script.Parent.KTShopUI)
 local LandPicker = require(script.Parent.LandPicker)
 local RewardPrompt = require(script.Parent.RewardPrompt)
@@ -26,7 +27,7 @@ local VehicleDrive = require(script.Parent.VehicleDrive)
 local VehicleUI = require(script.Parent.VehicleUI)
 
 -- Only one tool open at a time: opening any of them closes the rest
-local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, AvatarUI, KTShopUI }
+local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, AvatarUI, KTShopUI, FoodUI }
 for _, tool in tools do
 	task.spawn(tool.start, {
 		onOpen = function()

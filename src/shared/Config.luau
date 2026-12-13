@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.18.0"
+Config.VERSION = "0.19.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -121,6 +121,51 @@ Config.Land = {
 	-- Smallest and largest area one player can pick at once, in squares per side
 	MIN_SQUARES_PER_SIDE = 3, -- 30 x 30 studs
 	MAX_SQUARES_PER_SIDE = 60, -- 600 x 600 studs in one go (buy more next to it for even more)
+}
+
+--[[
+	Food and hunger. Everyone gets hungry over time and has to eat. Food comes from:
+	  - the market stall in the plaza (bread, bought with KTs),
+	  - farm animals on your own land (eggs, milk, wool),
+	  - wild animals roaming the land, which you can catch (meat),
+	  - snacks bought at players' shops.
+	Food can be eaten, or sold at the market for KTs. Wool can only be sold.
+]]
+Config.Food = {
+	MAX_HUNGER = 100, -- a full stomach
+	DROP_SECONDS = 15, -- lose 1 hunger point this often (full to empty in 25 minutes)
+	HUNGRY_AT = 25, -- below this the bar turns red and a reminder shows
+	STARVE_DAMAGE = 4, -- with an empty stomach you lose this much health...
+	STARVE_SECONDS = 5, -- ...this often
+	RESPAWN_HUNGER = 50, -- after respawning you're at least this full
+	BAG_LIMIT = 60, -- most food you can carry, all kinds together
+	MARKET_REACH = 30, -- how close to the market stall you must be to buy or sell
+	-- icon, how much hunger it fills, what the market pays for it (sell), what it costs (buy)
+	ITEMS = {
+		{ id = "Bread", name = "Bread", icon = "🍞", fill = 25, buy = 40 },
+		{ id = "Snack", name = "Snack", icon = "🥪", fill = 20 },
+		{ id = "Egg", name = "Egg", icon = "🥚", fill = 10, sell = 12 },
+		{ id = "Milk", name = "Milk", icon = "🥛", fill = 15, sell = 20 },
+		{ id = "Meat", name = "Meat", icon = "🍖", fill = 35, sell = 40 },
+		{ id = "Wool", name = "Wool", icon = "🧶", fill = 0, sell = 35 },
+	},
+	-- Farm animals: buy them while standing on your own land. Each makes one thing every `every`
+	-- seconds, and keeps up to `keep` of them until you collect.
+	FARM = {
+		{ id = "Chicken", name = "Chicken", icon = "🐔", price = 250, makes = "Egg", every = 120, keep = 3 },
+		{ id = "Sheep", name = "Sheep", icon = "🐑", price = 500, makes = "Wool", every = 300, keep = 3 },
+		{ id = "Cow", name = "Cow", icon = "🐄", price = 800, makes = "Milk", every = 240, keep = 3 },
+	},
+	MAX_FARM_ANIMALS = 8,
+	-- Wild animals roam the open land. Catching one turns it into meat (no blood, all ages).
+	WILD = {
+		{ id = "Rabbit", meat = 1, weight = 3 },
+		{ id = "Deer", meat = 2, weight = 2 },
+		{ id = "Boar", meat = 2, weight = 1 },
+	},
+	WILD_COUNT = 24, -- wild animals in each server
+	WILD_RANGE = 1400, -- they live within this many studs of the plaza
+	WILD_RESPAWN = 45, -- seconds before a caught animal is replaced somewhere else
 }
 
 return table.freeze(Config)

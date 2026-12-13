@@ -326,3 +326,19 @@ This creates a place file with all the code in it, which you can open in Studio.
 ## Author
 
 David
+
+## Food, hunger and animals
+
+Everyone gets hungry: the **Food** bar under the wallet drops by 1 every 15 seconds (full to empty in about 25 minutes). With an empty stomach you slowly lose health, so you have to eat. Open **Menu > Food** to see your food bag and eat.
+
+Where food comes from:
+- **Market stall** on the west side of the plaza: buy bread with KTs, and sell eggs, milk, meat and wool for KTs. Buying and selling only work standing at the stall.
+- **Farm animals**: stand on your own land and buy a chicken, sheep or cow in the Food menu (up to 8). They wander your land and make eggs, wool or milk over time; walk up and hold **E** to collect.
+- **Wild animals**: rabbits, deer and boars roam the land nobody owns. Hold **E** next to one to catch it for meat (it vanishes in a puff of sparkles, no blood). Rabbits and deer run away when you get close.
+- **Players' shops**: a snack bought at a shop goes into your food bag.
+
+All the numbers (prices, how filling each food is, how fast animals make things) are in `Config.Food`. Saved in the `Food_v1` data store.
+
+## Graphics
+
+Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land is covered with real terrain grass that sways in the wind; the land's ground parts are still there, invisible, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.
