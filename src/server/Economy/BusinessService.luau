@@ -9,6 +9,8 @@
 	  more). Their money waits at the business until the owner collects it. Rounds that were missed
 	  while no server was running are paid when one starts again (up to 12 hours).
 	- Real players can buy at the counter (a "Buy" prompt). Starter KTs can't be used for that.
+	  A snack bought at a shop goes into the buyer's food bag (FoodService), so hungry players
+	  come to shops.
 	- The game keeps 10% of every sale.
 	Each business is shown to players as a Folder in ReplicatedStorage.Businesses with attributes:
 		Kind, ClaimId, OwnerUserId, OwnerName, Price, Quality, Visitors (per round), Waiting
@@ -33,6 +35,7 @@ local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 local BuildService = require(script.Parent.Parent.Building.BuildService)
 local CrossServer = require(script.Parent.Parent.Data.CrossServer)
 local Store = require(script.Parent.Parent.Data.Store)
+local FoodService = require(script.Parent.Parent.Food.FoodService)
 local LandService = require(script.Parent.Parent.Land.LandService)
 local WalletService = require(script.Parent.WalletService)
 
@@ -407,7 +410,12 @@ function BusinessService.buy(player: Player, businessId: any): (boolean, string)
 		fire(player, "Notice", "Something went wrong, so you got your KTs back.")
 		return false, "Not saved"
 	end
-	fire(player, "Notice", `You bought a {kind.product} at {business.ownerName}'s {kind.name}!`)
+	-- A snack from a shop goes in the food bag, to eat when hungry
+	local extra = ""
+	if kind.id == "Shop" and FoodService.addItem(player, "Snack", 1) > 0 then
+		extra = " It's in your food bag 🥪"
+	end
+	fire(player, "Notice", `You bought a {kind.product} at {business.ownerName}'s {kind.name}!{extra}`)
 	local owner = Players:GetPlayerByUserId(business.ownerUserId)
 	if owner then
 		fire(owner, "Notice", `{player.DisplayName} bought a {kind.product}! +{LandGrid.formatKTs(toOwner)} waiting`)

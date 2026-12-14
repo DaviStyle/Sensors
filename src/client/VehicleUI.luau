@@ -18,6 +18,7 @@ local VehicleUI = {}
 local PANEL = Color3.fromRGB(25, 28, 34)
 local OFF = Color3.fromRGB(55, 60, 72)
 local PICKED = Color3.fromRGB(70, 110, 200)
+local ICONS = { Car = "🚗", Bike = "🏍️", Plane = "✈️" }
 local SWATCHES = { 8, 3, 5, 6, 7, 9, 13, 15, 1, 11 } -- colours from BuildCatalog.COLORS
 
 local player = Players.LocalPlayer
@@ -132,7 +133,7 @@ function VehicleUI.start(options: { onOpen: (() -> ())? }?)
 	openButton.BackgroundColor3 = Color3.fromRGB(200, 70, 70)
 	openButton.Text = "Vehicles"
 	openButton.Parent = gui
-	Hud.menuItem(openButton, 5, "🚗", "Take out a car or a bike")
+	Hud.menuItem(openButton, 5, "🚗", "Take out a car, a bike or a plane")
 
 	panel = Instance.new("Frame")
 	panel.Name = "Panel"
@@ -187,13 +188,8 @@ function VehicleUI.start(options: { onOpen: (() -> ())? }?)
 
 	for order, kind in Config.Vehicles.ORDER do
 		local info = Config.Vehicles[kind]
-		local b = button(
-			kind,
-			`{if kind == "Car" then "🚗" else "🏍️"}  Take out a {string.lower(info.name)}`,
-			panel,
-			3 + order,
-			PICKED
-		)
+		local b =
+			button(kind, `{ICONS[kind] or "🚗"}  Take out a {string.lower(info.name)}`, panel, 3 + order, PICKED)
 		b.Activated:Connect(function()
 			ask("SpawnVehicle", kind, colorIndex)
 		end)
@@ -203,7 +199,7 @@ function VehicleUI.start(options: { onOpen: (() -> ())? }?)
 		ask("PutAwayVehicle")
 	end)
 	statusLabel = label("", panel, 11, 13)
-	label("Drive with W A S D or the arrow keys. Space gets out.", panel, 12, 12)
+	label("Drive with W A S D. Planes: R goes up, F goes down. Space gets out.", panel, 12, 12)
 
 	openButton.Activated:Connect(function()
 		setOpen(not isOpen)
