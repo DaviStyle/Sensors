@@ -341,4 +341,4 @@ All the numbers (prices, how filling each food is, how fast animals make things)
 
 ## Graphics
 
-Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land is covered with real terrain grass that sways in the wind; the land's ground parts are still there, invisible, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.
+Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land has real terrain grass that sways in the wind, poking up through the flat green ground, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.

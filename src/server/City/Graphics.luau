@@ -8,8 +8,9 @@
 	Kept moderate on purpose: Roblox lowers these effects by itself on slower phones.
 
 	Grass: the land is covered with real Roblox terrain grass, whose blades sway in the wind (only
-	drawn near each player, so it stays light). The land's flat ground parts stay where they were,
-	invisible, so walking, driving and everything that looks for the ground work just the same.
+	drawn near each player, so it stays light). The terrain sits just under the land's flat green
+	ground parts, and the blades poke up through them: from far away or from a plane the land
+	stays a clean green, and walking, driving and building work just the same.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -47,7 +48,6 @@ local function grassLand()
 				end
 				task.wait()
 			end
-			ground.Transparency = 1
 		end
 	end
 end
