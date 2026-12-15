@@ -6,7 +6,7 @@
 
 local Config = {}
 
-Config.GAME_NAME = "Project Genesis"
+Config.GAME_NAME = "Build Your World: Land & Farms"
 Config.VERSION = "0.20.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.

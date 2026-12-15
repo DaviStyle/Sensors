@@ -1,4 +1,6 @@
-# Project Genesis
+# Build Your World: Land & Farms
+
+_Code name: Project Genesis._
 
 A persistent, player-built open world on Roblox. Players claim land through 5-hour auctions, build homes and businesses, and shape a living city together.
 
@@ -294,8 +296,8 @@ Restart Roblox Studio. You should now see a **Rojo** button in the **Plugins** t
 4. Press **Play**. In the **Output** window (View, then Output) you should see:
 
    ```
-   [Project Genesis] Server started (v0.1.0)
-   [Project Genesis] Client started for <your name>
+   [Build Your World: Land & Farms] Server started (v0.1.0)
+   [Build Your World: Land & Farms] Client started for <your name>
    ```
 
 While `rojo serve` is running, any change you save to a file in `src/` shows up in Studio in about a second. When you are done, click **Disconnect** in the Rojo panel and press `Ctrl+C` in PowerShell.
