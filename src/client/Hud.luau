@@ -156,7 +156,7 @@ local function getDropdown(): Frame
 	padding.Parent = list
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 5)
 	layout.Parent = list
 	dropdown = list
 
@@ -182,7 +182,7 @@ function Hud.menuItem(button: TextButton, order: number, icon: string, hint: str
 	button.LayoutOrder = order
 	button.AnchorPoint = Vector2.zero
 	button.Position = UDim2.new()
-	button.Size = UDim2.new(1, 0, 0, 48)
+	button.Size = UDim2.new(1, 0, 0, 42)
 	button.BackgroundColor3 = ROW_COLOR
 	button.TextScaled = false
 	button.Text = ""
@@ -212,7 +212,7 @@ function Hud.menuItem(button: TextButton, order: number, icon: string, hint: str
 	local name = Instance.new("TextLabel")
 	name.Name = "Title"
 	name.BackgroundTransparency = 1
-	name.Position = UDim2.fromOffset(52, 6)
+	name.Position = UDim2.fromOffset(52, 3)
 	name.Size = UDim2.new(1, -60, 0, 20)
 	name.Font = Enum.Font.GothamBold
 	name.TextSize = 16
@@ -224,7 +224,7 @@ function Hud.menuItem(button: TextButton, order: number, icon: string, hint: str
 	local small = Instance.new("TextLabel")
 	small.Name = "Hint"
 	small.BackgroundTransparency = 1
-	small.Position = UDim2.fromOffset(52, 26)
+	small.Position = UDim2.fromOffset(52, 22)
 	small.Size = UDim2.new(1, -60, 0, 16)
 	small.Font = Enum.Font.Gotham
 	small.TextSize = 12

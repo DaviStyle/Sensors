@@ -1,4 +1,6 @@
-# Project Genesis
+# Build Your World: Land & Farms
+
+_Code name: Project Genesis._
 
 A persistent, player-built open world on Roblox. Players claim land through 5-hour auctions, build homes and businesses, and shape a living city together.
 
@@ -294,8 +296,8 @@ Restart Roblox Studio. You should now see a **Rojo** button in the **Plugins** t
 4. Press **Play**. In the **Output** window (View, then Output) you should see:
 
    ```
-   [Project Genesis] Server started (v0.1.0)
-   [Project Genesis] Client started for <your name>
+   [Build Your World: Land & Farms] Server started (v0.1.0)
+   [Build Your World: Land & Farms] Client started for <your name>
    ```
 
 While `rojo serve` is running, any change you save to a file in `src/` shows up in Studio in about a second. When you are done, click **Disconnect** in the Rojo panel and press `Ctrl+C` in PowerShell.
@@ -341,4 +343,11 @@ All the numbers (prices, how filling each food is, how fast animals make things)
 
 ## Graphics
 
-Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land is covered with real terrain grass that sways in the wind; the land's ground parts are still there, invisible, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.
+Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land has real terrain grass that sways in the wind, poking up through the flat green ground, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.
+
+## Invites and badges
+
+- **Invite friends** in the menu opens Roblox's own invite window (`src/client/InviteUI.luau`).
+- **Badges** for a player's first land, first flight and first animal caught are given by
+  `src/server/Social/BadgeAwards.luau`. Make them in the Creator Dashboard, then put their IDs in
+  `Config.Badges`. A badge with ID 0 is skipped.

@@ -23,6 +23,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local LandGrid = require(ReplicatedStorage.Shared.LandGrid)
 
 local LandService = require(script.Parent.Parent.Land.LandService)
+local BadgeAwards = require(script.Parent.Parent.Social.BadgeAwards)
 local WalletService = require(script.Parent.Parent.Economy.WalletService)
 local AnimalModels = require(script.Parent.AnimalModels)
 local FoodService = require(script.Parent.FoodService)
@@ -236,6 +237,7 @@ local function catch(player: Player, animal: Animal)
 	AnimalModels.puff(animal.position + Vector3.new(0, 1.5, 0))
 	removeAnimal(animal)
 	FoodService.notify(player, `You caught a {animal.kind:lower()}! +{added} meat 🍖`)
+	BadgeAwards.give(player, "FirstCatch")
 	task.delay(SETTINGS.WILD_RESPAWN, spawnWild)
 end
 
