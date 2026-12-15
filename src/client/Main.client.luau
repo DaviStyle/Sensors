@@ -20,6 +20,7 @@ local BusinessUI = require(script.Parent.BusinessUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
 local EarnUI = require(script.Parent.EarnUI)
 local FoodUI = require(script.Parent.FoodUI)
+local InviteUI = require(script.Parent.InviteUI)
 local KTShopUI = require(script.Parent.KTShopUI)
 local LandPicker = require(script.Parent.LandPicker)
 local RewardPrompt = require(script.Parent.RewardPrompt)
@@ -39,5 +40,6 @@ for _, tool in tools do
 		end,
 	})
 end
+task.spawn(InviteUI.start)
 task.spawn(VehicleDrive.start)
 task.spawn(RewardPrompt.start)

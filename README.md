@@ -342,3 +342,10 @@ All the numbers (prices, how filling each food is, how fast animals make things)
 ## Graphics
 
 Future lighting with shadows, haze in the distance, clouds, a soft glow and gentle colour (`src/server/City/Graphics.luau`). The land has real terrain grass that sways in the wind, poking up through the flat green ground, so walking, driving and building work as before. The lighting style and the grass setting are in `default.project.json`, because scripts can't change them.
+
+## Invites and badges
+
+- **Invite friends** in the menu opens Roblox's own invite window (`src/client/InviteUI.luau`).
+- **Badges** for a player's first land, first flight and first animal caught are given by
+  `src/server/Social/BadgeAwards.luau`. Make them in the Creator Dashboard, then put their IDs in
+  `Config.Badges`. A badge with ID 0 is skipped.

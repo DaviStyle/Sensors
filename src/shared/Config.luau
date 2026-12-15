@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Project Genesis"
-Config.VERSION = "0.19.0"
+Config.VERSION = "0.20.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -166,6 +166,17 @@ Config.Food = {
 	WILD_COUNT = 24, -- wild animals in each server
 	WILD_RANGE = 1400, -- they live within this many studs of the plaza
 	WILD_RESPAWN = 45, -- seconds before a caught animal is replaced somewhere else
+}
+
+--[[
+	Roblox badges for "firsts". Make each one in the Creator Dashboard (the game > Engagement >
+	Badges), then put its ID here. 0 means it isn't made yet, and the game skips it.
+]]
+Config.Badges = {
+	FirstLand = 0, -- own your first piece of land
+	FirstFlight = 0, -- get a plane up in the air
+	FirstCatch = 0, -- catch a wild animal
+	FLIGHT_HEIGHT = 40, -- how high counts as flying
 }
 
 return table.freeze(Config)
