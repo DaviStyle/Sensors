@@ -173,9 +173,9 @@ Config.Food = {
 	Badges), then put its ID here. 0 means it isn't made yet, and the game skips it.
 ]]
 Config.Badges = {
-	FirstLand = 0, -- own your first piece of land
-	FirstFlight = 0, -- get a plane up in the air
-	FirstCatch = 0, -- catch a wild animal
+	FirstLand = 1823739394041559, -- own your first piece of land
+	FirstFlight = 549245144251069, -- get a plane up in the air
+	FirstCatch = 4271370888838105, -- catch a wild animal
 	FLIGHT_HEIGHT = 40, -- how high counts as flying
 }
 
