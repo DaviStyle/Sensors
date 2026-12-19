@@ -31,6 +31,8 @@ export type Wallet = {
 	plotsOwned: number,
 	receipts: { string }?, -- the last Robux purchases already paid out, so none is paid twice
 	daily: { day: number, streak: number }?, -- the last day the daily reward was taken
+	codes: { string }?, -- redeem codes this player has used
+	creatorCode: string?, -- the first creator code they used; their Robux purchases count for it
 }
 
 local MAX_RECEIPTS = 100
@@ -241,6 +243,48 @@ function WalletService.dailyStatus(userId: number, today: number, rewards: { num
 	end
 	local streak = if last and last.day == today - 1 then last.streak + 1 else 1
 	return true, streak, rewards[math.min(streak, #rewards)]
+end
+
+--[[
+	Use a redeem code: give `kts` normal KTs, once per player per code. If `isCreatorCode` and the
+	player has no creator code yet, this one becomes theirs. Saved in one go with the KTs, so a code
+	can never pay out twice.
+	Returns "granted" (and whether it became their creator code), "already", or "failed".
+]]
+function WalletService.redeemCode(userId: number, code: string, kts: number, isCreatorCode: boolean): (string, boolean)
+	local result, becameCreator = "failed", false
+	local ok, wallet = Store.update(WALLETS, keyFor(userId), function(old)
+		local current: Wallet = old or newWallet()
+		local codes = current.codes or {}
+		becameCreator = false
+		if table.find(codes, code) then
+			result = "already"
+			return nil
+		end
+		table.insert(codes, code)
+		current.codes = codes
+		current.kts += kts
+		if isCreatorCode and not current.creatorCode then
+			current.creatorCode = code
+			becameCreator = true
+		end
+		result = "granted"
+		return current
+	end)
+	if not ok then
+		return "failed", false
+	end
+	if result == "granted" and wallet then
+		print(`[Wallet] {userId} redeemed code {code}: {kts} KTs`)
+		changed(userId, wallet)
+	end
+	return result, becameCreator
+end
+
+-- The creator code a player signed up with, or nil.
+function WalletService.creatorCodeOf(userId: number): string?
+	local ok, wallet = Store.get(WALLETS, keyFor(userId))
+	return if ok and wallet then wallet.creatorCode else nil
 end
 
 function WalletService.start()

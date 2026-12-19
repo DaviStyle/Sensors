@@ -7,7 +7,7 @@
 local Config = {}
 
 Config.GAME_NAME = "Build Your World: Land & Farms"
-Config.VERSION = "0.20.0"
+Config.VERSION = "0.21.0"
 
 -- KAITs: currency associated in-game transactions. "KTs" for short.
 Config.Currency = {
@@ -166,6 +166,26 @@ Config.Food = {
 	WILD_COUNT = 24, -- wild animals in each server
 	WILD_RANGE = 1400, -- they live within this many studs of the plaza
 	WILD_RESPAWN = 45, -- seconds before a caught animal is replaced somewhere else
+}
+
+--[[
+	Redeem codes, for creators who promote the game. Each code gives free KTs, once per player.
+	Codes are typed in any case ("genesis" works for "GENESIS"). To add a creator, copy a line and
+	change the code, the KTs and who it's for. Set `active = false` to stop a code working (players
+	who already used it keep their KTs, and its numbers are kept).
+
+	The first creator code a player uses becomes "their" creator: every later Robux purchase that
+	player makes is counted for that code, month by month, so a revenue share can be worked out.
+	The game owner sees the numbers in the menu under "Redeem code".
+	`creator = false` marks a code that is just a gift (for example a launch code), so it never
+	counts as anyone's creator code.
+]]
+Config.Codes = {
+	ATTEMPT_COOLDOWN = 2, -- seconds between tries, so nobody can guess codes quickly
+	LIST = {
+		{ code = "GENESIS", kts = 1000, creator = false, active = true }, -- launch gift for everyone
+		-- { code = "REPPO", kts = 2000, creator = "REPPO", active = true },
+	},
 }
 
 --[[
