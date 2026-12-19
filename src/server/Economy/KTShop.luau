@@ -6,6 +6,7 @@
 	server starts it looks the products up by name, so adding a product in the Creator Dashboard is
 	all that's needed. Roblox handles the payment; this only pays out the KTs, exactly once per
 	purchase (see WalletService.grantPurchase).
+	Each paid-out purchase is also counted for the buyer's creator code (see CodeService).
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -13,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local CodeService = require(script.Parent.CodeService)
 local WalletService = require(script.Parent.WalletService)
 
 local KTShop = {}
@@ -68,6 +70,10 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	local result = WalletService.grantPurchase(receipt.PlayerId, receipt.PurchaseId, pack.kts)
 	if result == "failed" then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if result == "granted" then
+		-- Count it for the creator code this player signed up with, if any
+		task.spawn(CodeService.recordPurchase, receipt.PlayerId, receipt.CurrencySpent or pack.robux)
 	end
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if player and result == "granted" then

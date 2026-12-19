@@ -17,6 +17,7 @@ WalletHud.start()
 local AvatarUI = require(script.Parent.AvatarUI)
 local BuildTool = require(script.Parent.BuildTool)
 local BusinessUI = require(script.Parent.BusinessUI)
+local CodeUI = require(script.Parent.CodeUI)
 local LandAccessUI = require(script.Parent.LandAccessUI)
 local EarnUI = require(script.Parent.EarnUI)
 local FoodUI = require(script.Parent.FoodUI)
@@ -28,7 +29,7 @@ local VehicleDrive = require(script.Parent.VehicleDrive)
 local VehicleUI = require(script.Parent.VehicleUI)
 
 -- Only one tool open at a time: opening any of them closes the rest
-local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, AvatarUI, KTShopUI, FoodUI }
+local tools = { LandPicker, BuildTool, LandAccessUI, BusinessUI, VehicleUI, EarnUI, AvatarUI, KTShopUI, FoodUI, CodeUI }
 for _, tool in tools do
 	task.spawn(tool.start, {
 		onOpen = function()

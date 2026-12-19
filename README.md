@@ -72,6 +72,14 @@ Open the menu and press **Get KTs** to buy a pack of KTs with Robux. Roblox take
 
 The packs are listed in `Config.KTShop.PACKS`. Each one needs a **developer product with exactly the same name** (for example `5,000 KTs`) in the Creator Dashboard under the game's Monetization > Developer Products. The game finds them by name when a server starts, and the price players see is the one set there. A pack with no matching product simply isn't shown.
 
+## Redeem codes (for creators)
+
+Open the menu and press **Redeem code**, type a code from a creator's video and get free KTs. Each code works once per player.
+
+Codes live in `Config.Codes.LIST` in `src/shared/Config.luau`. To give a creator their own code, copy a line and set the code, the KTs and the creator's name, for example `{ code = "REPPO", kts = 2000, creator = "REPPO", active = true }`. Set `active = false` to end a code. `creator = false` makes a plain gift code (like the launch code `GENESIS`).
+
+The first creator code a player uses becomes their creator code, and every Robux purchase they make after that is counted for it, per month. The game's owner (and anyone testing in Studio) sees each code's numbers at the bottom of the **Redeem code** panel: players who used it, players who signed up with it, and Robux spent this month and in total. That's what a creator's revenue share is worked out from. The numbers are saved in the `CodeStats_v1` store (`src/server/Economy/CodeService.luau`).
+
 ## Vehicles
 
 Open the menu and press **Vehicles** to take out a **car** or a **bike** in the colour you like. It appears next to you. Walk up to it and press **E** to drive (W A S D or the arrow keys), and **Space** to get out. Only you can drive your vehicle, but a friend can press E on your car to ride in the passenger seat. You can have one vehicle out at a time; taking out another puts the old one away. Vehicles are free for now and go away when you leave. The speeds live in `Config.Vehicles`.
@@ -146,6 +154,7 @@ Stand on (or next to) land someone else owns and press **Offer to buy this land*
 | `src/server/Land/LandAccess.luau` | Keeps people out of land they aren't allowed on, and handles asking to enter |
 | `src/client/LandAccessUI.luau` | The **My land** panel, private walls and the ask/allow pop-ups |
 | `src/server/Economy/WalletService.luau` | Each player's saved KTs |
+| `src/server/Economy/CodeService.luau` | Redeem codes and creator code numbers |
 | `src/server/Data/Store.luau` | Safe saving with Roblox DataStores |
 | `src/client/LandPicker.luau` | The **Buy land** panel and the "Free land here" button |
 | `src/client/RewardPrompt.luau` | The 2% reward pop-up |
